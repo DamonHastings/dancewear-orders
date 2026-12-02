@@ -19,7 +19,7 @@
   "dependencies": {
     "@anthropic-ai/sdk": "^1.14.0",
     "lucide-react": "^1.86.0",
-    "next": "16.4.3",
+    "next": "16.4.6",
     "pdf-lib": "^1.17.1",
     "postgres": "^3.4.9",
     "qrcode": "^1.5.4",
@@ -36,7 +36,7 @@
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^9",
-    "eslint-config-next": "16.4.3",
+    "eslint-config-next": "16.4.6",
     "tailwindcss": "^4",
     "tsx": "^4.23.15",
     "typescript": "^5",
