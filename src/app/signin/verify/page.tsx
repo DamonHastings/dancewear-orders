@@ -11,7 +11,7 @@ export default async function VerifyPage(props: PageProps<"/signin/verify">) {
   const { token } = await props.searchParams;
   return (
     <Page>
-      <h1 className="font-display text-3xl font-light">Welcome back</h1>
+      <h1 className="text-2xl font-semibold tracking-tight">Welcome back</h1>
       <p className="mt-2 mb-6 text-muted">Tap the button to finish signing in.</p>
       <form action={verifySignIn}>
         <input type="hidden" name="token" value={typeof token === "string" ? token : ""} />

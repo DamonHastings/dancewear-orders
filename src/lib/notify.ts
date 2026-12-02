@@ -43,21 +43,33 @@ export async function notifySubmitted(orderId: string) {
   ]);
 }
 
-/** Returns whether the family email went out (admins see this). */
-export async function notifyQuoted(orderId: string): Promise<boolean> {
+/** What happened to a family email, for the admin's message: sent, no parent email on file, or email not set up. */
+export type FamilySend = "sent" | "no_email" | "off";
+
+/** Emails the family the prices to approve. */
+export async function notifyQuoted(orderId: string): Promise<FamilySend> {
   const d = await load(orderId);
-  if (!d || !d.to.length) return false;
+  if (!d) return "off";
+  if (!d.to.length) {
+    await logEvent(orderId, "email", "system", "Approval email not sent: no parent email on file");
+    return "no_email";
+  }
   const ok = await sendEmail({ to: d.to, replyTo: config.emailReplyTo || undefined, ...quoteEmail(d.msg, d.lines, ctx()) });
   await logEvent(orderId, "email", "system", ok ? `Approval email sent to ${d.to.join(", ")}` : "Approval email not sent (email isn't set up)");
-  return ok;
+  return ok ? "sent" : "off";
 }
 
-export async function notifyBilled(orderId: string): Promise<boolean> {
+/** Emails the family the bill. */
+export async function notifyBilled(orderId: string): Promise<FamilySend> {
   const d = await load(orderId);
-  if (!d || !d.to.length) return false;
+  if (!d) return "off";
+  if (!d.to.length) {
+    await logEvent(orderId, "email", "system", "Bill not emailed: no parent email on file");
+    return "no_email";
+  }
   const ok = await sendEmail({ to: d.to, replyTo: config.emailReplyTo || undefined, ...billEmail(d.msg, d.lines, ctx()) });
   await logEvent(orderId, "email", "system", ok ? `Bill sent to ${d.to.join(", ")}` : "Bill email not sent (email isn't set up)");
-  return ok;
+  return ok ? "sent" : "off";
 }
 
 export async function notifyChangesRequested(orderId: string, message: string) {

@@ -3,7 +3,7 @@ import { connection } from "next/server";
 import { ConfirmButton } from "@/components/ConfirmButton";
 import { LocalTime } from "@/components/CopyText";
 import { PrintButton } from "@/components/PrintButton";
-import { Badge, buttonClass, Card, cx, Field, inputClass } from "@/components/ui";
+import { Badge, buttonClass, Card, Field, inputClass, PageHeader, TabLink, Tabs } from "@/components/ui";
 import { listItems, listSuppliers, listWindows, resolveWindow } from "@/lib/catalog";
 import { emailConfigured } from "@/lib/email";
 import { lineDetails } from "@/lib/format";
@@ -30,18 +30,20 @@ export default async function SuppliersPage(props: PageProps<"/admin/suppliers">
   return (
     <div className="space-y-5">
       <Flash message={sp.msg} />
-      <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
-        <h1 className="font-display text-3xl font-light">Suppliers · {win.title}</h1>
-        <WindowSwitcher windows={windows} current={win} path="/admin/suppliers" />
-      </div>
-      <p className="-mt-3 text-muted print:hidden">Paid items that haven&apos;t been ordered yet. Once every item on an order is sent, the order is marked Ordered.</p>
-
-      <div className="flex flex-wrap gap-1 text-sm print:hidden">
-        {suppliers.map((s) => (
-          <Link key={s.id} href={`/admin/suppliers?w=${win.id}&s=${s.id}`} className={cx("rounded-full px-3 py-1 ring-1", s.id === supplier?.id ? "bg-ink text-white ring-ink" : "ring-line hover:bg-brand-soft")}>
-            {s.name} <span className="opacity-60">{counts.get(s.id) ?? 0}</span>
-          </Link>
-        ))}
+      <div className="print:hidden">
+        <PageHeader
+          title="Suppliers"
+          description={`${win.title}: paid items that haven't been ordered yet. Once every item on an order is sent, the order is marked Ordered.`}
+          actions={<WindowSwitcher windows={windows} current={win} path="/admin/suppliers" />}
+        >
+          <Tabs label="Supplier">
+            {suppliers.map((s) => (
+              <TabLink key={s.id} href={`/admin/suppliers?w=${win.id}&s=${s.id}`} active={s.id === supplier?.id} count={counts.get(s.id) ?? 0}>
+                {s.name}
+              </TabLink>
+            ))}
+          </Tabs>
+        </PageHeader>
       </div>
 
       {supplier && (
@@ -49,7 +51,7 @@ export default async function SuppliersPage(props: PageProps<"/admin/suppliers">
           <input type="hidden" name="window_id" value={win.id} />
           <input type="hidden" name="supplier_id" value={supplier.id} />
           <div className="hidden print:block">
-            <h1 className="font-display text-2xl">{supplier.name} order: {win.title}</h1>
+            <h1 className="text-xl font-semibold">{supplier.name} order: {win.title}</h1>
           </div>
           {supplierItems.some((i) => i.supplier_url) && (
             <div className="flex flex-wrap gap-2 text-sm print:hidden">
@@ -113,7 +115,7 @@ export default async function SuppliersPage(props: PageProps<"/admin/suppliers">
       )}
 
       <section className="print:hidden">
-        <h2 className="mb-2 font-display text-xl font-light">Sent so far</h2>
+        <h2 className="mb-2 text-base font-semibold">Sent so far</h2>
         <Card className="divide-y divide-line">
           {submissions.length === 0 && <p className="px-4 py-3 text-muted">Nothing sent yet.</p>}
           {submissions.map((s) => (
@@ -128,7 +130,7 @@ export default async function SuppliersPage(props: PageProps<"/admin/suppliers">
       </section>
 
       <section className="print:hidden">
-        <h2 className="mb-2 font-display text-xl font-light">Supplier settings</h2>
+        <h2 className="mb-2 text-base font-semibold">Supplier settings</h2>
         <div className="grid gap-3 md:grid-cols-2">
           {[...suppliers, null].map((s) => (
             <Card key={s?.id ?? "new"} className="p-4">

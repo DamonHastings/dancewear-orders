@@ -23,8 +23,8 @@ export default async function ItemPage(props: PageProps<"/admin/catalog/items/[i
   return (
     <div className="max-w-3xl space-y-4">
       <Flash message={sp.msg} />
-      <Link href={`/admin/catalog?w=${win.id}`} className="text-sm text-brand">← {win.title}</Link>
-      <h1 className="font-display text-3xl font-light">{item?.name ?? "New item"}</h1>
+      <Link href={`/admin/catalog?w=${win.id}`} className="inline-flex items-center gap-1 text-sm text-muted hover:text-ink">← {win.title}</Link>
+      <h1 className="text-2xl font-semibold tracking-tight">{item?.name ?? "New item"}</h1>
       <form action={saveItemAction} className="space-y-4">
         <input type="hidden" name="id" value={item?.id ?? ""} />
         <input type="hidden" name="window_id" value={win.id} />
@@ -61,7 +61,7 @@ export default async function ItemPage(props: PageProps<"/admin/catalog/items/[i
 
         {item && item.sizes.length > 0 && (
           <Card className="p-5">
-            <h2 className="font-display text-xl font-light">Size prices</h2>
+            <h2 className="text-base font-semibold">Size prices</h2>
             <p className="mb-3 text-sm text-muted">Blank uses the item price. Set a price only for sizes that cost more, like adult XXL.</p>
             <div className="grid grid-cols-[auto_1fr_1fr] items-center gap-x-3 gap-y-2 text-sm sm:max-w-md">
               <span className="font-semibold text-muted">Size</span><span className="font-semibold text-muted">Price $</span><span className="font-semibold text-muted">Cost $</span>

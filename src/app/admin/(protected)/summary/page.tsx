@@ -1,8 +1,8 @@
-import Link from "next/link";
 import { connection } from "next/server";
-import { buttonClass, Card, cx } from "@/components/ui";
+import { Download, FileText } from "lucide-react";
+import { buttonClass, Card, cx, PageHeader, TabLink, Tabs } from "@/components/ui";
 import { listWindows, resolveWindow } from "@/lib/catalog";
-import { SUMMARY_STATUSES, summaryLines } from "@/lib/orders";
+import { NO_SUPPLIER, SUMMARY_STATUSES, summaryLines } from "@/lib/orders";
 import { summarizeBySize } from "@/lib/pricing";
 import { Flash, NoWindow, WindowSwitcher } from "../../shared";
 
@@ -23,28 +23,53 @@ export default async function SummaryPage(props: PageProps<"/admin/summary">) {
   const grand = rows.reduce((s, r) => s + r.qty, 0);
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       <Flash message={sp.msg} />
-      <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
-        <h1 className="font-display text-3xl font-light">Summary · {win.title}</h1>
-        <WindowSwitcher windows={windows} current={win} path="/admin/summary" />
+      <div className="print:hidden">
+        <PageHeader
+          title="Summary"
+          description={`${win.title}: what to order, by supplier, item and size. ${grand} items.`}
+          actions={
+            <>
+              <WindowSwitcher windows={windows} current={win} path="/admin/summary" />
+              <a href={`/admin/export/summary?w=${win.id}&f=${filter}`} className={buttonClass({ variant: "secondary" })}><Download aria-hidden />Size totals CSV</a>
+              <a href={`/admin/export/lines?w=${win.id}&f=${filter}`} className={buttonClass({ variant: "secondary" })}><Download aria-hidden />Every line CSV</a>
+              <a href={`/admin/export/pdf?w=${win.id}&f=${filter}`} className={buttonClass()}><FileText aria-hidden />All suppliers PDF</a>
+            </>
+          }
+        >
+          <Tabs label="Which orders">
+            {(Object.keys(FILTERS) as (keyof typeof FILTERS)[]).map((k) => (
+              <TabLink key={k} href={`/admin/summary?w=${win.id}&f=${k}`} active={k === filter}>
+                {FILTERS[k]}
+              </TabLink>
+            ))}
+          </Tabs>
+        </PageHeader>
       </div>
-      <h1 className="hidden font-display text-2xl print:block">{win.title}: size totals ({FILTERS[filter]})</h1>
-      <div className="flex flex-wrap items-center gap-2 text-sm print:hidden">
-        {(Object.keys(FILTERS) as (keyof typeof FILTERS)[]).map((k) => (
-          <Link key={k} href={`/admin/summary?w=${win.id}&f=${k}`} className={cx("rounded-full px-3 py-1 ring-1", k === filter ? "bg-ink text-white ring-ink" : "ring-line hover:bg-brand-soft")}>
-            {FILTERS[k]}
-          </Link>
-        ))}
-        <span className="mx-2 text-muted">{grand} items</span>
-        <a href={`/admin/export/summary?w=${win.id}&f=${filter}`} className={buttonClass({ variant: "secondary", size: "sm" })}>Size totals CSV</a>
-        <a href={`/admin/export/lines?w=${win.id}&f=${filter}`} className={buttonClass({ variant: "secondary", size: "sm" })}>Every line CSV</a>
-      </div>
+      <h1 className="hidden text-xl font-semibold print:block">{win.title}: size totals ({FILTERS[filter]})</h1>
 
       {rows.length === 0 && <p className="text-muted">No orders in this group yet.</p>}
-      {[...bySupplier.entries()].map(([supplier, lines]) => (
-        <section key={supplier}>
-          <h2 className="mb-2 font-display text-xl font-light">{supplier}</h2>
+      {[...bySupplier.entries()].map(([supplier, lines]) => {
+        const param = encodeURIComponent(supplier === "No supplier set" ? NO_SUPPLIER : supplier);
+        const qty = lines.reduce((sum, l) => sum + l.qty, 0);
+        return (
+        <section key={supplier} aria-label={supplier}>
+          <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-2">
+            <h2 className="text-base font-semibold">{supplier}</h2>
+            <span className="text-sm text-muted">{qty} items</span>
+            <span className="ml-auto flex flex-wrap gap-1.5 print:hidden">
+              <a href={`/admin/export/summary?w=${win.id}&f=${filter}&supplier=${param}`} className={buttonClass({ variant: "secondary", size: "sm" })}>
+                <Download aria-hidden /><span className="sr-only">{supplier === "No supplier set" ? "" : `${supplier} `}</span>Size totals CSV
+              </a>
+              <a href={`/admin/export/lines?w=${win.id}&f=${filter}&supplier=${param}`} className={buttonClass({ variant: "secondary", size: "sm" })}>
+                <Download aria-hidden /><span className="sr-only">{supplier === "No supplier set" ? "" : `${supplier} `}</span>Every line CSV
+              </a>
+              <a href={`/admin/export/pdf?w=${win.id}&f=${filter}&supplier=${param}`} className={buttonClass({ variant: "secondary", size: "sm" })}>
+                <FileText aria-hidden /><span className="sr-only">{supplier === "No supplier set" ? "" : `${supplier} `}</span>PDF
+              </a>
+            </span>
+          </div>
           <div className="grid gap-3 md:grid-cols-2">
             {summarizeBySize(lines).map((it) => (
               <Card key={it.item} className="break-inside-avoid p-4">
@@ -64,7 +89,8 @@ export default async function SummaryPage(props: PageProps<"/admin/summary">) {
             ))}
           </div>
         </section>
-      ))}
+        );
+      })}
     </div>
   );
 }

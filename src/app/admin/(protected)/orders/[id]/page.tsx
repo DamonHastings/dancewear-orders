@@ -4,7 +4,7 @@ import { connection } from "next/server";
 import { AdminLineEditor } from "@/components/AdminLineEditor";
 import { ConfirmButton } from "@/components/ConfirmButton";
 import { LocalTime } from "@/components/CopyText";
-import { buttonClass, Card, Field, inputClass, Notice } from "@/components/ui";
+import { Avatar, buttonClass, Card, Field, inputClass, Notice } from "@/components/ui";
 import { toBuilderLine } from "@/lib/builder";
 import { getWindow, listItems } from "@/lib/catalog";
 import { getEvents, getLines, getOrder } from "@/lib/orders";
@@ -28,6 +28,7 @@ const EVENT_LABELS: Record<string, string> = {
   cancelled: "Cancelled",
   reopened: "Reopened",
   item_assigned: "Studio item added",
+  paper_form_imported: "Imported from a paper form",
   email: "Email",
   paypal: "PayPal notice",
 };
@@ -48,22 +49,35 @@ export default async function AdminOrderPage(props: PageProps<"/admin/orders/[id
   return (
     <div className="space-y-6">
       <Flash message={msg} />
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="font-display text-3xl font-light">{familyLabel(family)}</h1>
-            <StatusBadge status={order.status} />
+      <Link href={`/admin?w=${win.id}`} className="inline-flex items-center gap-1 text-sm text-muted hover:text-ink">← Orders</Link>
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="flex min-w-0 items-start gap-3">
+          <Avatar name={familyLabel(family)} />
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="text-2xl font-semibold tracking-tight">{familyLabel(family)}</h1>
+              <StatusBadge status={order.status} />
+            </div>
+            <p className="mt-1 text-sm text-muted">
+              <span className="font-mono font-medium text-ink">#{order.code}</span> · {win.title}
+              {family.contacts.length > 0 && <> · {family.contacts.map((c) => c.email).join(", ")}</>} ·{" "}
+              <Link href={`/admin/roster/${family.id}`} className="font-medium text-brand hover:underline">Family page</Link>
+            </p>
           </div>
-          <p className="mt-1 text-sm text-muted">
-            <span className="font-mono font-semibold text-ink">#{order.code}</span> · {win.title} · {family.contacts.map((c) => c.email).join(", ")} ·{" "}
-            <Link href={`/admin/roster/${family.id}`} className="text-brand underline">family</Link>
-          </p>
         </div>
-        <div className="text-right">
-          <div className="text-sm text-muted">Quoted total</div>
-          <div className="text-2xl font-semibold tabular-nums">{order.total_cents ? formatUsd(order.total_cents) : "—"}</div>
-        </div>
+        <Card className="px-4 py-3 text-right">
+          <div className="text-xs font-medium text-muted">Quoted total</div>
+          <div className="text-2xl font-semibold tracking-tight tabular-nums">{order.total_cents ? formatUsd(order.total_cents) : "—"}</div>
+        </Card>
       </div>
+
+      {family.contacts.length === 0 && (
+        <Notice>
+          <strong>No parent email on file.</strong> The family can&apos;t sign in or get the approval and bill emails yet.{" "}
+          <Link href={`/admin/roster/${family.id}`} className="font-semibold underline">Add an email on the family page</Link>, then use
+          Resend for approval or Resend bill here.
+        </Notice>
+      )}
 
       {lastRequest && (
         <Notice>
@@ -72,7 +86,7 @@ export default async function AdminOrderPage(props: PageProps<"/admin/orders/[id
       )}
 
       <section>
-        <h2 className="mb-2 font-display text-xl font-light">Items</h2>
+        <h2 className="mb-2 text-base font-semibold">Items</h2>
         {!editable && <p className="mb-2 text-sm text-muted">Lines are locked once an order is billed.</p>}
         <AdminLineEditor
           dancers={family.dancers.map((d) => ({ id: d.id, first_name: d.first_name, last_name: d.last_name }))}
@@ -86,7 +100,7 @@ export default async function AdminOrderPage(props: PageProps<"/admin/orders/[id
       <div className="grid gap-4 md:grid-cols-2">
         {canTransition("quote", order.status) && (
           <Card className="p-5">
-            <h2 className="font-display text-xl font-light">{order.status === "quoted" ? "Resend for approval" : "Send for approval"}</h2>
+            <h2 className="text-base font-semibold">{order.status === "quoted" ? "Resend for approval" : "Send for approval"}</h2>
             <p className="mt-1 mb-3 text-sm text-muted">Fills in catalog prices for any blank lines, totals the order, and emails the family to approve or request changes. Save line edits first.</p>
             <form action={quoteAction} className="space-y-3">
               <input type="hidden" name="id" value={order.id} />
@@ -99,7 +113,7 @@ export default async function AdminOrderPage(props: PageProps<"/admin/orders/[id
         )}
         {canTransition("bill", order.status) && (
           <Card className="p-5">
-            <h2 className="font-display text-xl font-light">{order.status === "billed" ? "Resend bill" : "Send bill"}</h2>
+            <h2 className="text-base font-semibold">{order.status === "billed" ? "Resend bill" : "Send bill"}</h2>
             <p className="mt-1 mb-3 text-sm text-muted">
               Emails a bill for {formatUsd(order.total_cents)} with Venmo and PayPal instructions.
               {order.approver_name && <> Approved by {order.approver_name}.</>}
@@ -112,7 +126,7 @@ export default async function AdminOrderPage(props: PageProps<"/admin/orders/[id
         )}
         {canTransition("markPaid", order.status) && (
           <Card className="p-5">
-            <h2 className="font-display text-xl font-light">Mark paid</h2>
+            <h2 className="text-base font-semibold">Mark paid</h2>
             <p className="mt-1 mb-3 text-sm text-muted">For Venmo or cash. PayPal payments confirm on their own.</p>
             <form action={markPaidAction} className="space-y-3">
               <input type="hidden" name="id" value={order.id} />
@@ -133,7 +147,7 @@ export default async function AdminOrderPage(props: PageProps<"/admin/orders/[id
           </Card>
         )}
         <Card className="p-5">
-          <h2 className="font-display text-xl font-light">Private note</h2>
+          <h2 className="text-base font-semibold">Private note</h2>
           <form action={adminNoteAction} className="mt-3 space-y-3">
             <input type="hidden" name="id" value={order.id} />
             <textarea name="admin_note" rows={3} defaultValue={order.admin_note ?? ""} className={`${inputClass} h-auto py-2`} />
@@ -143,7 +157,7 @@ export default async function AdminOrderPage(props: PageProps<"/admin/orders/[id
       </div>
 
       <section>
-        <h2 className="mb-2 font-display text-xl font-light">Timeline</h2>
+        <h2 className="mb-2 text-base font-semibold">Timeline</h2>
         <Card className="divide-y divide-line">
           {events.length === 0 && <p className="px-4 py-3 text-muted">Nothing yet.</p>}
           {events.map((e) => (

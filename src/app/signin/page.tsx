@@ -15,7 +15,7 @@ export default async function SignInPage(props: PageProps<"/signin">) {
   const devLink = process.env.NODE_ENV !== "production" ? (await cookies()).get("dev_signin_link")?.value : undefined;
   return (
     <Page>
-      <h1 className="font-display text-3xl font-light">Sign in</h1>
+      <h1 className="text-2xl font-semibold tracking-tight">Sign in</h1>
       {typeof sent === "string" ? (
         <div className="mt-4 space-y-4">
           <Notice tone="ok">

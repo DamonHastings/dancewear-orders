@@ -40,3 +40,12 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 .claude/
+
+# playwright
+/.next-e2e/
+/test-results/
+/playwright-report/
+/e2e/.auth/
+
+# walkthrough videos (regenerate with npm run tours)
+/videos/

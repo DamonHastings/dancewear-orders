@@ -112,7 +112,7 @@ export function OrderBuilder({
                 onClick={() => setActive(d.id)}
                 className={cx(
                   "shrink-0 rounded-full px-4 py-2 text-sm font-medium ring-1",
-                  d.id === dancer.id ? "bg-ink text-white ring-ink" : "bg-surface ring-line hover:bg-lavender-soft",
+                  d.id === dancer.id ? "bg-ink text-white ring-ink" : "bg-surface ring-line hover:bg-hover",
                   bad && d.id !== dancer.id && "ring-danger text-danger",
                 )}
               >
@@ -123,7 +123,7 @@ export function OrderBuilder({
         </div>
       )}
 
-      <h2 className="mb-3 font-display text-2xl font-light">For {dancer.first_name}</h2>
+      <h2 className="mb-3 text-xl font-semibold tracking-tight">For {dancer.first_name}</h2>
       <div className="space-y-3">
         {items.map((item) => {
           const mine = lines.filter((l) => l.dancer_id === dancer.id && l.item_id === item.id);
@@ -215,7 +215,7 @@ function LineEditor({
   const chip = (on: boolean) =>
     cx("min-w-11 rounded-md px-2.5 py-2 text-sm font-medium ring-1 transition-colors", on ? "bg-brand text-white ring-brand" : "bg-surface ring-line hover:bg-brand-soft");
   return (
-    <div className={cx("space-y-3 border-t border-line bg-lavender-soft/50 px-4 py-3", problem && "bg-danger-soft/40")}>
+    <div className={cx("space-y-3 border-t border-line bg-canvas/70 px-4 py-3", problem && "bg-danger-soft/40")}>
       {groups.map(({ g, sizes }) => (
         <div key={g}>
           {groups.length > 1 && <div className="mb-1 text-xs font-semibold tracking-wide text-muted uppercase">{g}</div>}

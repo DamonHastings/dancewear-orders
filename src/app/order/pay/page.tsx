@@ -27,7 +27,7 @@ export default async function PayPage(props: PageProps<"/order/pay">) {
   if (order.status === "paid" || order.status === "ordered") {
     return (
       <Page>
-        <h1 className="font-display text-3xl font-light">Paid, thank you!</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">Paid, thank you!</h1>
         <p className="mt-2 text-muted">We received your {formatUsd(order.total_cents)} payment for order #{order.code}. We&apos;ll let you know when your dancewear arrives.</p>
         <ButtonLink href="/order/review" variant="secondary" className="mt-5">View your order</ButtonLink>
       </Page>
@@ -42,7 +42,7 @@ export default async function PayPage(props: PageProps<"/order/pay">) {
   return (
     <Page>
       {returned && <AutoRefresh />}
-      <h1 className="font-display text-3xl font-light">Pay {amount}</h1>
+      <h1 className="text-2xl font-semibold tracking-tight">Pay {amount}</h1>
       <p className="mt-1 mb-5 text-muted">Order #{order.code}. Pick whichever is easiest{options.length > 1 ? `; ${options[0].label} is preferred` : ""}.</p>
       {returned && (
         <div className="mb-5">

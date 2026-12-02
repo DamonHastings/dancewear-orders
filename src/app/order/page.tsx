@@ -31,7 +31,7 @@ export default async function OrderPage() {
 
   return (
     <Page>
-      <h1 className="font-display text-3xl font-light">{win.title}</h1>
+      <h1 className="text-2xl font-semibold tracking-tight">{win.title}</h1>
       <p className="mt-1 mb-4 text-muted">Pick items and sizes for each dancer. Need two sizes of something? Add another size. Nothing is charged until you approve the prices.</p>
       {lastRequest && (
         <div className="mb-4">

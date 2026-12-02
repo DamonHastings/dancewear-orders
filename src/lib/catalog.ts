@@ -233,7 +233,7 @@ export async function setSizePrices(updates: { id: string; price_cents: number |
   });
 }
 
-/** Parse "XS, S, M" into labels. */
+/** Parse "XS, S, M" into labels. Commas, semicolons or new lines separate sizes, so "One size" stays one label. */
 export function parseSizeList(text: string): string[] {
-  return [...new Set(text.split(/[,\s]+/).map((s) => s.trim()).filter(Boolean))];
+  return [...new Set(text.split(/[,;\n]+/).map((s) => s.trim().replace(/\s+/g, " ")).filter(Boolean))];
 }

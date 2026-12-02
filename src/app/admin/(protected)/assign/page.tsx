@@ -1,6 +1,6 @@
 import { connection } from "next/server";
 import { DancerChecklist } from "@/components/DancerChecklist";
-import { buttonClass, Card, Field, inputClass } from "@/components/ui";
+import { buttonClass, Card, Field, inputClass, PageHeader } from "@/components/ui";
 import { db } from "@/lib/db";
 import { listItems, listWindows, resolveWindow } from "@/lib/catalog";
 import { dancerName, listDancers } from "@/lib/roster";
@@ -25,13 +25,11 @@ export default async function AssignPage(props: PageProps<"/admin/assign">) {
   return (
     <div className="max-w-4xl space-y-5">
       <Flash message={sp.msg} />
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="font-display text-3xl font-light">Assign items</h1>
-        <WindowSwitcher windows={windows} current={win} path="/admin/assign" />
-      </div>
-      <p className="-mt-3 text-muted">
-        Add an item to dancers&apos; orders, like a required team jacket. Required items can&apos;t be removed by families; they still pick the size unless you set one.
-      </p>
+      <PageHeader
+        title="Assign items"
+        description="Add an item to dancers' orders, like a required team jacket. Required items can't be removed by families; they still pick the size unless you set one."
+        actions={<WindowSwitcher windows={windows} current={win} path="/admin/assign" />}
+      />
 
       <Card className="p-5">
         <form className="flex flex-wrap items-end gap-3">

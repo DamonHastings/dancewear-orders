@@ -24,6 +24,7 @@ import {
 import { config } from "@/lib/config";
 import { db } from "@/lib/db";
 import { sendEmail } from "@/lib/email";
+import { applyImport, discardImport, getImport, ImportDecision } from "@/lib/form-import";
 import { supplierOrderEmail } from "@/lib/messages";
 import { notifyBilled, notifyPaid, notifyQuoted } from "@/lib/notify";
 import {
@@ -44,7 +45,7 @@ import {
 } from "@/lib/orders";
 import { toBuilderLine, type BuilderLine } from "@/lib/builder";
 import { ipHash, rateLimit } from "@/lib/request";
-import { addDancer, importRoster, parseRosterCsv, updateDancer, updateFamily } from "@/lib/roster";
+import { addDancer, importRoster, parseRosterCsv, setFamilyEmails, updateDancer, updateFamily } from "@/lib/roster";
 import { isEmail } from "@/lib/text";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
@@ -126,7 +127,14 @@ export async function quoteAction(form: FormData) {
   const path = `/admin/orders/${id}`;
   await guard(path, () => quoteOrder(id, str(form, "family_note")));
   const sent = await notifyQuoted(id);
-  back(path, sent ? "Sent to the family for approval." : "Marked ready for approval, but email isn't set up, so let the family know.");
+  back(
+    path,
+    sent === "sent"
+      ? "Sent to the family for approval."
+      : sent === "no_email"
+        ? "Marked ready for approval. There's no parent email on file, so add one on the family page, then use Resend for approval."
+        : "Marked ready for approval, but email isn't set up, so let the family know.",
+  );
 }
 
 export async function billAction(form: FormData) {
@@ -135,7 +143,14 @@ export async function billAction(form: FormData) {
   const path = `/admin/orders/${id}`;
   await guard(path, () => billOrder(id));
   const sent = await notifyBilled(id);
-  back(path, sent ? "Bill sent." : "Marked billed, but email isn't set up, so send the family the pay link.");
+  back(
+    path,
+    sent === "sent"
+      ? "Bill sent."
+      : sent === "no_email"
+        ? "Marked billed. There's no parent email on file, so add one on the family page, then use Resend bill."
+        : "Marked billed, but email isn't set up, so send the family the pay link.",
+  );
 }
 
 export async function markPaidAction(form: FormData) {
@@ -329,7 +344,14 @@ export async function importRosterAction(form: FormData) {
   const { rows, errors } = parseRosterCsv(text);
   if (rows.length === 0) back("/admin/roster", `Nothing imported. ${errors.slice(0, 3).join(" ")}`);
   const r = await importRoster(rows);
-  back("/admin/roster", `Imported: ${r.families} new families, ${r.dancers} new dancers, ${r.updated} updated.${errors.length ? ` Skipped ${errors.length} lines: ${errors.slice(0, 3).join(" ")}` : ""}`);
+  const skipped = [...errors, ...r.problems];
+  back(
+    "/admin/roster",
+    `Imported: ${r.families} new families, ${r.dancers} new dancers, ${r.updated} updated` +
+      (r.linked ? `, ${r.linked} email${r.linked === 1 ? "" : "s"} added to existing families` : "") +
+      "." +
+      (skipped.length ? ` Skipped ${skipped.length} line${skipped.length === 1 ? "" : "s"}: ${skipped.slice(0, 5).join(". ")}${skipped.length > 5 ? " …" : ""}.` : ""),
+  );
 }
 
 export async function saveFamilyAction(form: FormData) {
@@ -343,6 +365,21 @@ export async function saveFamilyAction(form: FormData) {
     back(`/admin/roster/${id}`, `Couldn't save: ${e instanceof Error ? e.message : "error"}`);
   }
   back(`/admin/roster/${id}`, "Family saved.");
+}
+
+/** Inline email edit on the roster table: returns a message instead of redirecting, so the page keeps its place. */
+export async function saveFamilyEmailsAction(familyId: string, _prev: unknown, form: FormData): Promise<{ ok?: string; error?: string }> {
+  await requireAdmin();
+  const emails = str(form, "emails").split(/[\s,;]+/).filter(Boolean).map((e) => e.toLowerCase());
+  const bad = emails.find((e) => !isEmail(e));
+  if (bad) return { error: `"${bad}" doesn't look like an email.` };
+  try {
+    await setFamilyEmails(familyId, emails);
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : "Couldn't save." };
+  }
+  revalidatePath("/admin/roster");
+  return { ok: emails.length ? "Saved" : "Emails removed" };
 }
 
 export async function addDancerAction(form: FormData) {
@@ -359,4 +396,30 @@ export async function updateDancerAction(form: FormData) {
   if (!str(form, "first_name")) back(`/admin/roster/${familyId}`, "Couldn't save: enter a first name.");
   await updateDancer(str(form, "id"), { first_name: str(form, "first_name"), last_name: str(form, "last_name"), team: str(form, "team") || null });
   back(`/admin/roster/${familyId}`, "Dancer saved.");
+}
+
+// --- paper form import ---------------------------------------------------------------
+
+export async function applyImportAction(importId: string, decision: unknown): Promise<{ error?: string } | undefined> {
+  await requireAdmin();
+  const parsed = ImportDecision.safeParse(decision);
+  if (!parsed.success) return { error: "Something was off with that import. Reload the page and try again." };
+  let summary: string;
+  try {
+    await applyImport(importId, parsed.data);
+    summary = (await getImport(importId))?.import_summary ?? "Imported.";
+  } catch (e) {
+    if (e instanceof OrderError) return { error: e.message };
+    throw e;
+  }
+  revalidatePath("/admin");
+  back(`/admin/import/${importId}`, summary);
+}
+
+export async function discardImportAction(form: FormData) {
+  await requireAdmin();
+  const id = str(form, "id");
+  const imp = await getImport(id);
+  await discardImport(id);
+  back(`/admin/import${imp ? `?w=${imp.window_id}` : ""}`, "Upload discarded. Nothing was imported.");
 }

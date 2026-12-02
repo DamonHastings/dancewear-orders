@@ -29,8 +29,8 @@ export default async function Home() {
         }
       />
       <Hero>
-        <p className="text-sm font-medium tracking-wide text-brand uppercase">Studio dancewear</p>
-        <h1 className="mt-1 font-display text-4xl font-light">{win ? win.title : "Dancewear orders"}</h1>
+        <p className="text-xs font-medium tracking-wider text-brand uppercase">Studio dancewear</p>
+        <h1 className="mt-1 text-3xl font-semibold tracking-tight">{win ? win.title : "Dancewear orders"}</h1>
         {win?.closes_at && (
           <p className="mt-2 text-muted">
             Order by <strong className="text-ink">{new Date(`${win.closes_at}T12:00:00`).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })}</strong>
@@ -42,7 +42,7 @@ export default async function Home() {
       <div className="mx-auto w-full max-w-2xl flex-1 space-y-6 px-4 pt-6 pb-12">
         {!family ? (
           <Card className="p-5">
-            <h2 className="font-display text-2xl font-light">Order for all your dancers in one place</h2>
+            <h2 className="text-xl font-semibold tracking-tight">Order for all your dancers in one place</h2>
             <ol className="mt-3 list-decimal space-y-1 pl-5 text-muted">
               <li>Pick items and sizes for each dancer.</li>
               <li>The studio checks sizes and emails you the prices to approve.</li>
@@ -62,7 +62,7 @@ export default async function Home() {
             )}
 
             <section>
-              <h2 className="mb-2 font-display text-xl font-light">Your dancers</h2>
+              <h2 className="mb-2 text-base font-semibold">Your dancers</h2>
               <Card className="divide-y divide-line">
                 {family.dancers.length === 0 && <p className="px-4 py-3 text-muted">No dancers yet. Add yours below.</p>}
                 {family.dancers.map((d) => (
@@ -84,7 +84,7 @@ export default async function Home() {
             </section>
 
             <section>
-              <h2 className="mb-2 font-display text-xl font-light">Who gets order emails</h2>
+              <h2 className="mb-2 text-base font-semibold">Who gets order emails</h2>
               <Card className="divide-y divide-line">
                 {family.contacts.map((c) => (
                   <div key={c.id} className="px-4 py-3">{c.email}</div>

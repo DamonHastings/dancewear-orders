@@ -66,7 +66,7 @@ export function AdminLineEditor({
     <div className="space-y-3">
       <div className="overflow-x-auto rounded-lg ring-1 ring-line">
         <table className="w-full min-w-[900px] text-left text-sm">
-          <thead className="bg-lavender-soft text-muted">
+          <thead className="bg-canvas text-muted">
             <tr className="[&_th]:px-2 [&_th]:py-2 [&_th]:font-semibold">
               <th>Dancer</th><th>Item</th><th>Size</th><th>Color</th><th>Qty</th><th>Name / embroidery</th><th>Unit $</th><th>Line</th><th title="Family can't remove it">Req.</th><th />
             </tr>

@@ -87,9 +87,36 @@ describe("roster", () => {
 
   it("re-importing updates instead of duplicating", async () => {
     const r = await importRoster(parseRosterCsv("Maya,Rodriguez,MARIA@example.com,Senior").rows);
-    expect(r).toEqual({ families: 0, dancers: 0, updated: 1 });
+    expect(r).toMatchObject({ families: 0, dancers: 0, updated: 1, linked: 0, problems: [] });
     const [{ team }] = await sql`select team from dancers where id = ${maya}`;
     expect(team).toBe("Senior");
+  });
+
+  it("adds emails to families that have none (paper-form families) instead of duplicating dancers", async () => {
+    const [fam] = await sql<{ id: string }[]>`insert into families default values returning id`;
+    const [zoe] = await sql<{ id: string }[]>`insert into dancers (family_id, first_name, last_name) values (${fam.id}, 'Zoe', 'Park') returning id`;
+    await sql`insert into dancers (family_id, first_name, last_name) values (${fam.id}, 'Theo', 'Park')`;
+
+    const r = await importRoster(parseRosterCsv("Dancer,Parent email,Team\nZOE PARK,jin@example.com,Mini\nTheo Park,jin@example.com;sam@example.com,").rows);
+    expect(r).toMatchObject({ families: 0, dancers: 0, updated: 2, linked: 1, problems: [] });
+    const f = (await getFamily(fam.id))!;
+    expect(f.contacts.map((c) => c.email).sort()).toEqual(["jin@example.com", "sam@example.com"]);
+    expect(f.dancers).toHaveLength(2);
+    const [{ team }] = await sql`select team from dancers where id = ${zoe.id}`;
+    expect(team).toBe("Mini");
+  });
+
+  it("asks a person about names it can't place", async () => {
+    for (const fam of [1, 2]) {
+      const [f] = await sql<{ id: string }[]>`insert into families default values returning id`;
+      await sql`insert into dancers (family_id, first_name, last_name) values (${f.id}, 'Lee', ${fam === 1 ? "Kim" : "Kim"})`;
+    }
+    const r = await importRoster(parseRosterCsv("Lee,Kim,lee.parent@example.com\nMaya,Rodriguez,maria@example.com;linda@example.com").rows);
+    expect(r.problems).toEqual([
+      "Lee Kim matches 2 dancers; add lee.parent@example.com to the right family on the roster",
+      "Maya Rodriguez: maria@example.com, linda@example.com belong to different families",
+    ]);
+    expect(r.families).toBe(0);
   });
 
   it("reports bad rows", () => {

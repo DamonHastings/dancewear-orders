@@ -434,11 +434,16 @@ export async function countByStatus(windowId: string): Promise<Record<string, nu
   return Object.fromEntries(rows.map((r) => [r.status, r.n]));
 }
 
+export const SUMMARY_FILTER_LABELS: Record<string, string> = { committed: "Approved and later", paid: "Paid", all: "All submitted" };
+
 export const SUMMARY_STATUSES: Record<string, OrderStatus[]> = {
   committed: ["approved", "billed", "paid", "ordered"],
   paid: ["paid", "ordered"],
   all: ["submitted", "quoted", "changes_requested", "approved", "billed", "paid", "ordered"],
 };
+
+/** Export filter value for items that have no supplier set. */
+export const NO_SUPPLIER = "none";
 
 export async function summaryLines(windowId: string, statuses: OrderStatus[]): Promise<(SummaryLine & { supplier: string | null; item_sort: number })[]> {
   return db()<(SummaryLine & { supplier: string | null; item_sort: number })[]>`

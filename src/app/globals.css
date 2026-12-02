@@ -1,32 +1,41 @@
 @import "tailwindcss";
 
 @theme {
-  /* Loosely after teampoprocks.com: teal, violet, lavender, gold swoosh, thin type. */
-  --color-canvas: #ffffff;
+  /* Clean, neutral workspace (white cards on a soft gray canvas) with the studio's teal as the accent. */
+  --color-canvas: #f6f6f7;
   --color-surface: #ffffff;
-  --color-ink: #1b1b22;
-  --color-muted: #62626f;
-  --color-line: #e3e4f2;
-  --color-lavender: #dee0f7;
-  --color-lavender-soft: #f3f3fc;
+  --color-sidebar: #fafafa;
+  --color-ink: #18181b;
+  --color-muted: #71717a;
+  --color-subtle: #a1a1aa;
+  --color-line: #e7e7ea;
+  --color-line-strong: #d4d4d8;
+  --color-hover: #f4f4f5;
+  --color-lavender: #e4e4f7;
+  --color-lavender-soft: #f5f5fb;
   /* Site teal is #26b5ae; the deeper shade keeps white button text readable (AA). */
   --color-brand: #12807a;
   --color-brand-strong: #0d6560;
   --color-brand-bright: #26b5ae;
-  --color-brand-soft: #e2f5f4;
+  --color-brand-soft: #e6f6f5;
   --color-accent: #811cce;
-  --color-accent-soft: #dee0f7;
+  --color-accent-soft: #efe5fb;
   --color-gold: #cfae4a;
-  --color-ok: #1d7a4f;
-  --color-ok-soft: #e3f4ea;
-  --color-warn: #8a5300;
-  --color-warn-soft: #fff3dc;
-  --color-danger: #b42318;
-  --color-danger-soft: #fdecea;
+  --color-ok: #15803d;
+  --color-ok-soft: #e8f7ee;
+  --color-warn: #a16207;
+  --color-warn-soft: #fdf4e3;
+  --color-danger: #c62828;
+  --color-danger-soft: #fdecec;
+  --color-info: #2563eb;
+  --color-info-soft: #eaf1fe;
 
   --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
-  --font-display: var(--font-montserrat), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+
+  --shadow-card: 0 1px 2px rgb(24 24 27 / 0.04), 0 1px 1px rgb(24 24 27 / 0.02);
+  --shadow-button: 0 1px 2px rgb(24 24 27 / 0.06);
 }
 
 html {
@@ -36,6 +45,13 @@ html {
 body {
   background: var(--color-canvas);
   color: var(--color-ink);
+  font-feature-settings: "cv11", "ss01";
+}
+
+/* Thin, quiet scrollbars inside tables and the sidebar. */
+.scroll-thin {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-line-strong) transparent;
 }
 
 /* Held squares: diagonal hatch reads as "unavailable" without relying on color. */

@@ -26,7 +26,7 @@ export default async function ReviewPage(props: PageProps<"/order/review">) {
   return (
     <Page>
       <div className="mb-1 flex flex-wrap items-center gap-2">
-        <h1 className="font-display text-3xl font-light">Your order</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">Your order</h1>
         <Badge tone={order.status === "quoted" || order.status === "billed" ? "warn" : "brand"}>{STATUS_LABELS[order.status]}</Badge>
       </div>
       <p className="mb-5 text-sm text-muted">
@@ -60,7 +60,7 @@ export default async function ReviewPage(props: PageProps<"/order/review">) {
       {order.status === "quoted" && (
         <div className="mt-6 space-y-4">
           <Card className="p-5">
-            <h2 className="font-display text-xl font-light">Approve your order</h2>
+            <h2 className="text-base font-semibold">Approve your order</h2>
             <p className="mt-1 mb-4 text-sm text-muted">
               Check each dancer&apos;s sizes. Approving lets the studio place the order; we&apos;ll email the bill afterwards.
             </p>
@@ -72,9 +72,9 @@ export default async function ReviewPage(props: PageProps<"/order/review">) {
             </StateForm>
           </Card>
           <Card className="p-5">
-            <h2 className="font-display text-xl font-light">Need a change?</h2>
+            <h2 className="text-base font-semibold">Need a change?</h2>
             <p className="mt-1 mb-4 text-sm text-muted">Tell the studio what to change, like a different size. They&apos;ll update it and send it back to you.</p>
-            <StateForm action={requestMyChanges} submitLabel="Send change request" pendingLabel="Sending…" buttonClassName="inline-flex h-11 w-full items-center justify-center rounded-md bg-surface px-4 font-medium text-ink ring-1 ring-line hover:bg-lavender-soft disabled:opacity-50">
+            <StateForm action={requestMyChanges} submitLabel="Send change request" pendingLabel="Sending…" buttonClassName="inline-flex h-11 w-full items-center justify-center rounded-md bg-surface px-4 font-medium text-ink ring-1 ring-line hover:bg-hover disabled:opacity-50">
               <input type="hidden" name="order_id" value={order.id} />
               <Field label="What should change?">
                 <textarea name="message" required rows={3} className={`${inputClass} h-auto py-2`} />

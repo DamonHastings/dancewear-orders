@@ -9,7 +9,7 @@ export function OrderLines({ lines, withPrices, total }: { lines: (DisplayLine &
     <div className="space-y-4">
       {groupByDancer(lines).map((g) => (
         <Card key={g.dancerId} className="overflow-hidden">
-          <div className="flex items-baseline justify-between border-b border-line bg-lavender-soft px-4 py-2.5">
+          <div className="flex items-baseline justify-between border-b border-line bg-canvas px-4 py-2.5">
             <span className="font-semibold">{g.name}</span>
             {withPrices && <span className="text-sm text-muted tabular-nums">{formatUsd(g.subtotal)}</span>}
           </div>

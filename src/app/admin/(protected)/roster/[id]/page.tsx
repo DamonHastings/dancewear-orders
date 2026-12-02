@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
-import { buttonClass, Card, Field, inputClass } from "@/components/ui";
+import { buttonClass, Card, Field, inputClass, Notice } from "@/components/ui";
 import { getOpenWindow } from "@/lib/catalog";
 import { getOrderForFamily } from "@/lib/orders";
 import { familyLabel, getFamily } from "@/lib/roster";
@@ -20,8 +20,14 @@ export default async function FamilyPage(props: PageProps<"/admin/roster/[id]">)
   return (
     <div className="max-w-3xl space-y-5">
       <Flash message={sp.msg} />
-      <Link href="/admin/roster" className="text-sm text-brand">← Roster</Link>
-      <h1 className="font-display text-3xl font-light">{familyLabel(family)}</h1>
+      <Link href="/admin/roster" className="inline-flex items-center gap-1 text-sm text-muted hover:text-ink">← Roster</Link>
+      <h1 className="text-2xl font-semibold tracking-tight">{familyLabel(family)}</h1>
+      {family.contacts.length === 0 && (
+        <Notice>
+          <strong>No parent email yet.</strong> Add one below so the family can sign in to see and approve their order. If you&apos;ve already
+          sent it for approval or billed it, open the order and use Resend afterwards.
+        </Notice>
+      )}
 
       {win && (
         <Card className="flex flex-wrap items-center justify-between gap-3 p-4">
@@ -44,7 +50,7 @@ export default async function FamilyPage(props: PageProps<"/admin/roster/[id]">)
           <Field label="Family name (optional)" hint={`Shown as "${familyLabel({ ...family, name: null })}" when blank.`}>
             <input name="name" defaultValue={family.name ?? ""} className={inputClass} />
           </Field>
-          <Field label="Parent emails" hint="One per line. Each can sign in and gets order emails.">
+          <Field label="Parent emails" hint="One per line. Each can sign in and gets order emails. Paper-form families may have none yet.">
             <textarea name="emails" rows={3} defaultValue={family.contacts.map((c) => c.email).join("\n")} className={`${inputClass} h-auto py-2`} />
           </Field>
           <button className={buttonClass()}>Save family</button>
@@ -52,7 +58,7 @@ export default async function FamilyPage(props: PageProps<"/admin/roster/[id]">)
       </Card>
 
       <Card className="p-5">
-        <h2 className="mb-3 font-display text-xl font-light">Dancers</h2>
+        <h2 className="mb-3 text-base font-semibold">Dancers</h2>
         <div className="space-y-2">
           {family.dancers.map((d) => (
             <form key={d.id} action={updateDancerAction} className="grid grid-cols-[1fr_1fr_1fr_auto] gap-2">

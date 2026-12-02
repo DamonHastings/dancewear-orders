@@ -1,6 +1,7 @@
+import { Download, FileUp } from "lucide-react";
 import Link from "next/link";
 import { connection } from "next/server";
-import { Card, cx } from "@/components/ui";
+import { Avatar, buttonClass, ButtonLink, Card, PageHeader, TabLink, Tabs } from "@/components/ui";
 import { listWindows, resolveWindow } from "@/lib/catalog";
 import { countByStatus, listOrders } from "@/lib/orders";
 import { formatUsd, type OrderStatus } from "@/lib/pricing";
@@ -21,43 +22,67 @@ export default async function AdminOrders(props: PageProps<"/admin">) {
     t === "all" ? total : t === "open" ? total - (counts.cancelled ?? 0) - (counts.ordered ?? 0) : counts[t] ?? 0;
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-6">
       <Flash message={sp.msg} />
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="font-display text-3xl font-light">Orders · {win.title}</h1>
-        <WindowSwitcher windows={windows} current={win} path="/admin" />
-      </div>
-      <div className="flex flex-wrap gap-1 text-sm">
-        {TABS.map((t) => (
-          <Link key={t} href={`/admin?w=${win.id}&s=${t}`} className={cx("rounded-full px-3 py-1 ring-1", t === tab ? "bg-ink text-white ring-ink" : "ring-line hover:bg-brand-soft")}>
-            {label(t)} <span className="opacity-60">{count(t)}</span>
-          </Link>
-        ))}
-      </div>
-      <Card className="overflow-x-auto">
-        <table className={tableClass}>
-          <thead>
-            <tr><th>Order</th><th>Family</th><th>Dancers</th><th>Items</th><th>Total</th><th>Status</th></tr>
-          </thead>
-          <tbody>
-            {orders.length === 0 && (
-              <tr><td colSpan={6} className="text-muted">No orders here.</td></tr>
-            )}
-            {orders.map((o) => (
-              <tr key={o.id} className="hover:bg-lavender-soft/60">
-                <td><Link href={`/admin/orders/${o.id}`} className="font-mono font-semibold text-brand">#{o.code}</Link></td>
-                <td>
-                  <Link href={`/admin/orders/${o.id}`} className="font-medium">{rowFamilyLabel(o)}</Link>
-                  <div className="text-xs text-muted">{o.emails.join(", ")}</div>
-                </td>
-                <td>{o.dancer_names.join(", ")}</td>
-                <td>{o.line_count}{o.unsized > 0 && <span className="text-warn"> ({o.unsized} unsized)</span>}</td>
-                <td className="tabular-nums">{o.total_cents ? formatUsd(o.total_cents) : "—"}</td>
-                <td><StatusBadge status={o.status} /></td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+      <PageHeader
+        title="Orders"
+        description={`${win.title}: review, price, bill and track every family's order.`}
+        actions={
+          <>
+            <WindowSwitcher windows={windows} current={win} path="/admin" />
+            <ButtonLink href={`/admin/import?w=${win.id}`} variant="secondary"><FileUp aria-hidden />Import paper forms</ButtonLink>
+            <a href={`/admin/export/lines?w=${win.id}&f=all`} className={buttonClass({ variant: "secondary" })}>
+              <Download aria-hidden />Export
+            </a>
+          </>
+        }
+      >
+        <Tabs label="Order status">
+          {TABS.filter((t) => t === tab || ["open", "submitted", "all"].includes(t) || count(t) > 0).map((t) => (
+            <TabLink key={t} href={`/admin?w=${win.id}&s=${t}`} active={t === tab} count={count(t)}>
+              {label(t)}
+            </TabLink>
+          ))}
+        </Tabs>
+      </PageHeader>
+
+      <Card className="overflow-hidden">
+        <div className="scroll-thin overflow-x-auto">
+          <table className={tableClass}>
+            <thead>
+              <tr><th>Order</th><th>Family</th><th>Dancers</th><th>Items</th><th className="text-right">Total</th><th>Status</th></tr>
+            </thead>
+            <tbody>
+              {orders.length === 0 && (
+                <tr><td colSpan={6} className="py-10 text-center text-muted">No orders here.</td></tr>
+              )}
+              {orders.map((o) => {
+                const family = rowFamilyLabel(o);
+                return (
+                  <tr key={o.id}>
+                    <td><Link href={`/admin/orders/${o.id}`} className="font-mono text-[13px] font-medium text-brand hover:underline">#{o.code}</Link></td>
+                    <td>
+                      <div className="flex items-center gap-3">
+                        <Avatar name={family} />
+                        <div className="min-w-0">
+                          <Link href={`/admin/orders/${o.id}`} className="font-medium hover:underline">{family}</Link>
+                          <div className="truncate text-xs text-muted">{o.emails.length ? o.emails.join(", ") : "No email yet"}</div>
+                        </div>
+                      </div>
+                    </td>
+                    <td className="text-ink/80">{o.dancer_names.join(", ")}</td>
+                    <td className="tabular-nums">{o.line_count}{o.unsized > 0 && <span className="text-xs text-warn"> ({o.unsized} unsized)</span>}</td>
+                    <td className="text-right font-medium tabular-nums">{o.total_cents ? formatUsd(o.total_cents) : <span className="text-subtle">—</span>}</td>
+                    <td><StatusBadge status={o.status} /></td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+        <div className="border-t border-line px-4 py-3 text-sm text-muted">
+          {orders.length} {orders.length === 1 ? "order" : "orders"}{tab !== "all" && ` · ${total} in ${win.title}`}
+        </div>
       </Card>
     </div>
   );
