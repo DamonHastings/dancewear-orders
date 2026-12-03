@@ -65,7 +65,7 @@ test.describe.serial("Import paper forms", () => {
     await insertImport("paper-forms.pdf", FORMS);
     await page.goto("/admin/import");
     const row = page.getByRole("row").filter({ hasText: "paper-forms.pdf" });
-    await expect(row).toContainText("Needs review");
+    await expect(row).toContainText("5 to review");
     await row.getByRole("link", { name: "paper-forms.pdf" }).click();
 
     await expect(page.getByText("About the PDF: Page 5 is a blank form.")).toBeVisible();
@@ -106,19 +106,60 @@ test.describe.serial("Import paper forms", () => {
     await expect(avaAgain.getByText("Already on Ava's order")).toBeVisible();
     await expect(avaAgain.getByRole("checkbox", { name: "Import Ava Chen" })).not.toBeChecked();
 
-    await expect(page.getByText("5 dancers in this PDF: 3 on the roster, 0 likely matches to check, 2 not on the roster.")).toBeVisible();
-    await expect(page.getByRole("button", { name: "Import 4 items" })).toBeVisible();
+    await expect(page.getByText("5 dancers to review: 3 on the roster, 0 likely matches to check, 2 not on the roster.")).toBeVisible();
+    const importTicked = page.getByRole("button", { name: "Import 3 ticked forms (4 items)" });
+    await expect(importTicked).toBeVisible();
 
     // An email is optional, but a typed one has to look right.
     const zoeEmail = zoe.getByRole("textbox", { name: "Parent email (optional) for Zoe Park" });
     await zoeEmail.fill("not-an-email");
-    await page.getByRole("button", { name: "Import 4 items" }).click();
+    await importTicked.click();
     await expect(page.getByText(`"not-an-email" doesn't look like an email (page 2, 3). Fix it or leave it blank.`)).toBeVisible();
     await zoeEmail.fill("");
 
-    await page.getByRole("button", { name: "Import 4 items" }).click();
-    await expectFlash(page, "Imported 4 items for 3 dancers (2 new). 1 new family has no parent email yet: add one on the Roster page so they can sign in.");
+    // One form at a time: Theo shares Zoe's new family, so Zoe has to go first.
+    await theo.getByRole("button", { name: "Import Theo Park now" }).click();
+    await expect(theo.getByText("Theo (page 4) shares a new family with Zoe Park: import Zoe Park first, or pick another family.")).toBeVisible();
+
+    // Import just Ava's form: it leaves the list, everything else stays.
+    await ava.getByRole("button", { name: "Import Ava Chen now" }).click();
+    await expectFlash(page, "Imported 2 items for 1 dancer.");
+    await expect(page.getByRole("checkbox", { name: "Import Ava Chen" })).toHaveCount(1); // only the page-6 repeat is left
+    await expect(page.getByRole("checkbox", { name: "Import Zoe Park" })).toBeVisible();
+    await expect(page.getByText("4 dancers to review", { exact: false })).toBeVisible();
+    const handled = page.getByRole("region", { name: "Already handled" });
+    await expect(handled).toContainText("Ava Chen");
+    await expect(handled).toContainText(/2 items for Ava Chen, order #\w+/);
+    await expect(handled.getByRole("link", { name: /^Open order #/ })).toBeVisible();
+
+    // Then the ticked ones together: Zoe and Theo, as one new family.
+    await page.getByRole("button", { name: "Import 2 ticked forms (2 items)" }).click();
+    await expectFlash(page, "Imported 2 items for 2 dancers (2 new). 1 new family has no parent email yet: add one on the Roster page so they can sign in.");
+
+    // Maya's order is locked and Ava's repeat isn't needed: remove both without importing.
+    await card("Maya Rodriguez").getByRole("button", { name: "Remove Maya Rodriguez without importing" }).click();
+    await expectFlash(page, "Removed that form. Nothing from it was imported.");
+    await page.getByRole("button", { name: "Remove Ava Chen without importing" }).click();
+    await expect(page.getByText("All done: 3 of 5 forms imported.")).toBeVisible();
+    await expect(handled).toContainText("Removed");
     await expect(page.getByRole("button", { name: /^Import/ })).toHaveCount(0);
+
+    // Past uploads stay open for review: each imported form shows its order's status and what Claude read.
+    await page.goto("/admin/import");
+    await page.getByRole("row").filter({ hasText: "paper-forms.pdf" }).getByRole("link", { name: "paper-forms.pdf" }).click();
+    await expect(page.getByRole("heading", { name: "Already handled (5)" })).toBeVisible();
+    const zoeDone = handled.locator("> div > div").filter({ hasText: "Zoe Park" });
+    await expect(zoeDone.getByText("Needs review")).toBeVisible();
+    await zoeDone.getByText(/What Claude read/).click();
+    await expect(zoeDone.getByText(/Varsity jacket · youth 7\/8/)).toBeVisible();
+
+    // A removed form can be put back into review.
+    await page.getByRole("button", { name: "Put back Ava Chen" }).click();
+    await expectFlash(page, "Put the form back for review.");
+    await expect(page.getByRole("button", { name: "Import Ava Chen now" })).toBeVisible();
+    await expect(page.getByText("1 dancer to review", { exact: false })).toBeVisible();
+    await page.getByRole("button", { name: "Remove Ava Chen without importing" }).click();
+    await expect(page.getByText("All done: 3 of 5 forms imported.")).toBeVisible();
 
     await page.goto("/admin/import");
     await expect(page.getByRole("row").filter({ hasText: "paper-forms.pdf" })).toContainText("Imported");
@@ -187,8 +228,8 @@ test.describe.serial("Import paper forms", () => {
   test("an upload can be discarded without importing anything", async ({ page }) => {
     const id = await insertImport("wrong-file.pdf", FORMS.slice(0, 1));
     await page.goto(`/admin/import/${id}`);
-    await page.getByRole("button", { name: "Discard this upload" }).click();
-    await expectFlash(page, "Upload discarded. Nothing was imported.");
+    await page.getByRole("button", { name: "Discard the rest" }).click();
+    await expectFlash(page, "Upload discarded. The forms still in review weren't imported.");
     await expect(page.getByRole("row").filter({ hasText: "wrong-file.pdf" })).toContainText("Discarded");
   });
 });

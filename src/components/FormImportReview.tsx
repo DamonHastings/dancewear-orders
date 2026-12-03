@@ -4,7 +4,7 @@ import { useMemo, useState, useTransition } from "react";
 import { destinationFor, familiesOf, type CatalogItem, type OrderContext, type ReviewForm, type ReviewLine, type RosterDancer } from "@/lib/form-match";
 import { Badge, Button, Card, Notice, cx } from "./ui";
 
-type Decision = { forms: { include: boolean; pages: number[]; dancer: ReviewForm["dancer"]; lines: Omit<ReviewLine, "read_as" | "warnings">[] }[] };
+type Decision = { forms: { index: number; include: boolean; pages: number[]; dancer: ReviewForm["dancer"]; lines: Omit<ReviewLine, "read_as" | "warnings">[] }[] };
 
 const cell = "h-9 rounded-md bg-surface px-2 text-sm ring-1 ring-line outline-none focus:ring-2 focus:ring-brand disabled:opacity-50";
 const NEW = "__new__";
@@ -17,6 +17,7 @@ export function FormImportReview({
   roster,
   orders,
   apply,
+  dismiss,
 }: {
   importId: string;
   initial: ReviewForm[];
@@ -24,9 +25,11 @@ export function FormImportReview({
   roster: RosterDancer[];
   orders: OrderContext;
   apply: (importId: string, decision: Decision) => Promise<{ error?: string } | undefined>;
+  dismiss: (importId: string, index: number) => Promise<void>;
 }) {
   const [forms, setForms] = useState(initial);
-  const [error, setError] = useState<string | null>(null);
+  // An error from importing one form shows on that form; from "import ticked", at the bottom.
+  const [error, setError] = useState<{ index: number | null; text: string } | null>(null);
   const [pending, start] = useTransition();
   const itemById = useMemo(() => new Map(items.map((i) => [i.id, i])), [items]);
   const families = useMemo(() => familiesOf(roster), [roster]);
@@ -39,19 +42,25 @@ export function FormImportReview({
   const chosen = forms.filter((f) => f.include);
   const lineCount = chosen.reduce((s, f) => s + f.lines.filter((l) => l.include).length, 0);
 
-  const submit = () => {
+  const submit = (only: ReviewForm | null) => {
     setError(null);
+    const list = only ? [{ ...only, include: true }] : forms.filter((f) => f.include);
     start(async () => {
       const res = await apply(importId, {
-        forms: forms.map((f) => ({
-          include: f.include,
+        forms: list.map((f) => ({
+          index: f.index,
+          include: true,
           pages: f.pages,
           dancer: f.dancer,
           lines: f.lines.map(({ include, item_id, size_id, color, qty, printed_name, embroidery, embroidery_text }) => ({ include, item_id, size_id, color, qty, printed_name, embroidery, embroidery_text })),
         })),
       });
-      if (res?.error) setError(res.error);
+      if (res?.error) setError({ index: only ? only.index : null, text: res.error });
     });
+  };
+  const remove = (f: ReviewForm) => {
+    setError(null);
+    start(() => dismiss(importId, f.index));
   };
 
   return (
@@ -62,13 +71,13 @@ export function FormImportReview({
         let dest = destinationFor(f.dancer, roster, orders, forms);
         const peerIndex = f.dancer.mode === "new" && f.dancer.family.startsWith("form:") ? Number(f.dancer.family.slice(5)) : -1;
         if (peerIndex >= 0) {
-          const peer = forms[peerIndex];
+          const peer = forms.find((x) => x.index === peerIndex);
           if (!peer?.include || peer.dancer.mode !== "new" || peer.dancer.family !== "new") {
             dest = { ok: false, text: `Pick a family: ${peer?.read_name ?? "the other form"} isn't being imported as a new family` };
           }
         }
         return (
-          <Card key={fi} className={cx("overflow-hidden", !f.include && "opacity-60")}>
+          <Card key={f.index} className="overflow-hidden">
             <div className="flex flex-wrap items-center gap-3 border-b border-line bg-canvas px-4 py-3">
               <label className="flex items-center gap-2 font-semibold">
                 <input type="checkbox" className="size-4 accent-brand" checked={f.include} onChange={(e) => setForm(fi, { include: e.target.checked })} aria-label={`Import ${f.read_name}`} />
@@ -78,9 +87,27 @@ export function FormImportReview({
               {f.match === "exact" && <Badge tone="ok">On the roster</Badge>}
               {f.match === "likely" && <Badge tone="warn">Likely match: check</Badge>}
               {f.match === "none" && <Badge tone="brand">Not on the roster</Badge>}
+              <span className="ml-auto flex items-center gap-1.5">
+                <Button type="button" variant="ghost" size="sm" disabled={pending} onClick={() => remove(f)} aria-label={`Remove ${f.read_name} without importing`}>
+                  Remove
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  disabled={pending || !dest.ok || !f.lines.some((l) => l.include)}
+                  title={!dest.ok ? dest.text : undefined}
+                  onClick={() => submit(f)}
+                  aria-label={`Import ${f.read_name} now`}
+                >
+                  Import
+                </Button>
+              </span>
             </div>
+            {error && error.index === f.index && (
+              <div className="border-b border-line px-4 py-3"><Notice tone="danger">{error.text}</Notice></div>
+            )}
 
-            <div className="space-y-3 p-4">
+            <div className={cx("space-y-3 p-4", !f.include && "opacity-60")}>
               <div className="flex flex-wrap items-end gap-3">
                 <label className="block">
                   <span className="mb-1 block text-sm font-medium">Dancer</span>
@@ -135,9 +162,9 @@ export function FormImportReview({
                       aria-label={`Family for ${f.read_name}`}
                     >
                       <option value="new">New family</option>
-                      {forms.map((o, oi) =>
-                        oi !== fi && o.dancer.mode === "new" && (o.dancer.family === "new" || f.dancer.mode === "new" && f.dancer.family === `form:${oi}`) && oi < fi ? (
-                          <option key={`form:${oi}`} value={`form:${oi}`}>
+                      {forms.map((o) =>
+                        o.index !== f.index && o.dancer.mode === "new" && (o.dancer.family === "new" || (f.dancer.mode === "new" && f.dancer.family === `form:${o.index}`)) && o.index < f.index ? (
+                          <option key={`form:${o.index}`} value={`form:${o.index}`}>
                             Same new family as {o.read_name}{o.pages.length ? ` (page ${o.pages.join(", ")})` : ""}
                           </option>
                         ) : null,
@@ -226,12 +253,12 @@ export function FormImportReview({
 
       <div className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-surface/95 backdrop-blur print:hidden">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-3 px-4 py-3">
-          {error && <div className="basis-full"><Notice tone="danger">{error}</Notice></div>}
+          {error && error.index === null && <div className="basis-full"><Notice tone="danger">{error.text}</Notice></div>}
           <span className="mr-auto text-sm text-muted">
-            {chosen.length} of {forms.length} forms · {lineCount} item{lineCount === 1 ? "" : "s"}. Lines without a size can be fixed on the order later.
+            {chosen.length} of {forms.length} forms ticked · {lineCount} item{lineCount === 1 ? "" : "s"}. Lines without a size can be fixed on the order later.
           </span>
-          <Button type="button" disabled={pending || lineCount === 0} onClick={submit}>
-            {pending ? "Importing…" : `Import ${lineCount} item${lineCount === 1 ? "" : "s"}`}
+          <Button type="button" disabled={pending || chosen.length === 0} onClick={() => submit(null)}>
+            {pending ? "Importing…" : `Import ${chosen.length} ticked form${chosen.length === 1 ? "" : "s"} (${lineCount} item${lineCount === 1 ? "" : "s"})`}
           </Button>
         </div>
       </div>

@@ -56,9 +56,12 @@ export default async function ImportPage(props: PageProps<"/admin/import">) {
                 <tr key={i.id}>
                   <td className="text-muted"><LocalTime iso={i.created_at.toISOString()} /></td>
                   <td><Link href={`/admin/import/${i.id}`} className="font-medium text-brand">{i.filename}</Link></td>
-                  <td>{i.forms.length}</td>
+                  <td className="tabular-nums">
+                    {i.forms.length}
+                    {i.imported_count + i.dismissed_count > 0 && <span className="text-xs text-muted"> · {i.imported_count} imported{i.dismissed_count ? `, ${i.dismissed_count} removed` : ""}</span>}
+                  </td>
                   <td>
-                    {i.status === "review" && <Badge tone="warn">Needs review</Badge>}
+                    {i.status === "review" && <Badge tone="warn">{i.forms.length - i.imported_count - i.dismissed_count} to review</Badge>}
                     {i.status === "imported" && <Badge tone="ok">Imported</Badge>}
                     {i.status === "discarded" && <Badge>Discarded</Badge>}
                   </td>

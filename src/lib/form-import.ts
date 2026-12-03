@@ -1,6 +1,6 @@
 import "server-only";
 import { z } from "zod";
-import { listItems } from "./catalog";
+import { listItems, type Tx } from "./catalog";
 import { db } from "./db";
 import type { CatalogItem, ExtractedForm, OrderContext, RosterDancer } from "./form-match";
 import { getOrCreateOrder, OrderError, type Order } from "./orders";
@@ -37,12 +37,82 @@ export async function getImport(id: string): Promise<FormImport | null> {
   return row ?? null;
 }
 
-export async function listImports(windowId: string): Promise<FormImport[]> {
-  return db()<FormImport[]>`select * from form_imports where window_id = ${windowId} order by created_at desc limit 50`;
+export type FormImportListRow = FormImport & { imported_count: number; dismissed_count: number };
+
+export async function listImports(windowId: string): Promise<FormImportListRow[]> {
+  return db()<FormImportListRow[]>`
+    select i.*,
+      (select count(*)::int from form_import_results r where r.import_id = i.id and r.status = 'imported') as imported_count,
+      (select count(*)::int from form_import_results r where r.import_id = i.id and r.status = 'dismissed') as dismissed_count
+    from form_imports i where i.window_id = ${windowId} order by i.created_at desc limit 50`;
 }
 
+export type FormResult = {
+  form_index: number;
+  status: "imported" | "dismissed";
+  family_id: string | null;
+  order_id: string | null;
+  summary: string | null;
+  order_code: string | null;
+  order_status: Order["status"] | null;
+  created_at: Date;
+};
+
+/** What has happened to each form so far, by form index. */
+export async function getResults(importId: string): Promise<Map<number, FormResult>> {
+  const rows = await db()<FormResult[]>`
+    select r.form_index, r.status, r.family_id, r.order_id, r.summary, o.code as order_code, o.status as order_status, r.created_at
+    from form_import_results r left join orders o on o.id = r.order_id
+    where r.import_id = ${importId} order by r.form_index`;
+  return new Map(rows.map((r) => [r.form_index, r]));
+}
+
+/** Mark the upload done once every form has been imported or removed. */
+async function closeIfDone(sql: Tx, importId: string) {
+  const [row] = await sql<{ total: number; handled: number; imported: number }[]>`
+    select jsonb_array_length(i.forms) as total,
+      (select count(*)::int from form_import_results r where r.import_id = i.id) as handled,
+      (select count(*)::int from form_import_results r where r.import_id = i.id and r.status = 'imported') as imported
+    from form_imports i where i.id = ${importId}`;
+  if (row && row.handled >= row.total) {
+    await sql`
+      update form_imports set status = ${row.imported > 0 ? "imported" : "discarded"}, imported_at = coalesce(imported_at, now()),
+        import_summary = ${`${row.imported} of ${row.total} form${row.total === 1 ? "" : "s"} imported.`}
+      where id = ${importId}`;
+  }
+}
+
+/** Remove one form from review without importing it. */
+export async function dismissForm(importId: string, index: number) {
+  await db().begin(async (sql) => {
+    const [imp] = await sql<FormImport[]>`select * from form_imports where id = ${importId} for update`;
+    if (!imp || imp.status !== "review" || index < 0 || index >= imp.forms.length) throw new OrderError("That form can't be removed.");
+    await sql`
+      insert into form_import_results (import_id, form_index, status) values (${importId}, ${index}, 'dismissed')
+      on conflict do nothing`;
+    await closeIfDone(sql, importId);
+  });
+}
+
+/** Put a removed form back into review (imported forms can't be undone here). */
+export async function restoreForm(importId: string, index: number) {
+  await db().begin(async (sql) => {
+    const [gone] = await sql`delete from form_import_results where import_id = ${importId} and form_index = ${index} and status = 'dismissed' returning 1`;
+    if (!gone) throw new OrderError("Only removed forms can be put back.");
+    await sql`update form_imports set status = 'review' where id = ${importId}`;
+  });
+}
+
+/** Remove every form still in review ("Discard the rest"). */
 export async function discardImport(id: string) {
-  await db()`update form_imports set status = 'discarded' where id = ${id} and status = 'review'`;
+  await db().begin(async (sql) => {
+    const [imp] = await sql<FormImport[]>`select * from form_imports where id = ${id} for update`;
+    if (!imp || imp.status !== "review") return;
+    for (let i = 0; i < imp.forms.length; i++) {
+      await sql`insert into form_import_results (import_id, form_index, status) values (${id}, ${i}, 'dismissed') on conflict do nothing`;
+    }
+    await closeIfDone(sql, id);
+  });
 }
 
 export async function catalogForMatching(windowId: string): Promise<CatalogItem[]> {
@@ -103,11 +173,11 @@ const Dancer = z.discriminatedUnion("mode", [
   }),
 ]);
 export const ImportDecision = z.object({
-  forms: z.array(z.object({ include: z.boolean(), pages: z.array(z.number()), dancer: Dancer, lines: z.array(Line) })),
+  forms: z.array(z.object({ index: z.number().int().min(0), include: z.boolean(), pages: z.array(z.number()), dancer: Dancer, lines: z.array(Line) })),
 });
 export type ImportDecision = z.infer<typeof ImportDecision>;
 
-export type ImportResult = { dancers: number; lines: number; newDancers: number; newFamilies: number; noEmailFamilies: number; skipped: string[] };
+export type ImportResult = { dancers: number; lines: number; newDancers: number; newFamilies: number; noEmailFamilies: number; skipped: string[]; summary: string };
 
 /**
  * Add the reviewed lines to each dancer's family order. A new dancer goes to
@@ -115,27 +185,42 @@ export type ImportResult = { dancers: number; lines: number; newDancers: number;
  * none, to add on the roster later), an existing one, or the new family of an
  * earlier form in this import (siblings). A parent email already on the
  * roster always means that family. Orders already
- * past "changes requested" are skipped. Draft orders become Submitted, since
- * a paper form is a submitted order. All or nothing.
+ * past "changes requested" are skipped (the form stays in review). Draft
+ * orders become Submitted, since a paper form is a submitted order.
+ *
+ * Takes any subset of the upload's forms (one, or all that are ticked).
+ * Imported forms are recorded and leave the review; the rest stay. All or
+ * nothing within one call.
  */
 export async function applyImport(importId: string, decision: ImportDecision): Promise<ImportResult> {
   return (await db().begin(async (sql) => {
     const [imp] = await sql<FormImport[]>`select * from form_imports where id = ${importId} for update`;
     if (!imp) throw new OrderError("Import not found.");
-    if (imp.status !== "review") throw new OrderError("This import was already handled.");
+    if (imp.status !== "review") throw new OrderError("This upload was already handled.");
+    const done = await sql<{ form_index: number; family_id: string | null }[]>`
+      select form_index, family_id from form_import_results where import_id = ${importId}`;
+    const handled = new Set(done.map((d) => d.form_index));
 
     const items = await catalogForMatching(imp.window_id);
     const itemById = new Map(items.map((i) => [i.id, i]));
-    const result: ImportResult = { dancers: 0, lines: 0, newDancers: 0, newFamilies: 0, noEmailFamilies: 0, skipped: [] };
+    const result: ImportResult = { dancers: 0, lines: 0, newDancers: 0, newFamilies: 0, noEmailFamilies: 0, skipped: [], summary: "" };
     const where = (pages: number[]) => (pages.length ? ` (page ${pages.join(", ")})` : "");
 
-    // Families created by this import, by form index, for siblings to join.
-    const createdFamily = new Map<number, string>();
+    // Families of forms already imported from this upload (earlier or in this call), for siblings to join.
+    const createdFamily = new Map<number, string>(done.flatMap((d) => (d.family_id ? [[d.form_index, d.family_id] as const] : [])));
+    const newFamilyIds = new Set<string>();
+    const readName = (i: number) => {
+      const f = imp.forms[i];
+      return f ? `${f.dancer_first_name} ${f.dancer_last_name}`.trim() : "the other form";
+    };
 
-    for (const [index, form] of decision.forms.entries()) {
+    for (const form of decision.forms) {
+      const index = form.index;
       if (!form.include) continue;
+      if (index >= imp.forms.length) throw new OrderError("Something was off with that import. Reload the page and try again.");
+      if (handled.has(index)) throw new OrderError(`${readName(index)}${where(form.pages)} was already imported or removed. Reload the page.`);
       const lines = form.lines.filter((l) => l.include);
-      if (lines.length === 0) continue;
+      if (lines.length === 0) throw new OrderError(`Tick at least one item for ${readName(index)}${where(form.pages)}, or remove the form.`);
 
       // Check every line against the catalog before touching anything.
       for (const l of lines) {
@@ -161,8 +246,9 @@ export async function applyImport(importId: string, decision: ImportDecision): P
 
         let familyId: string | null = null;
         if (family.startsWith("form:")) {
-          familyId = createdFamily.get(Number(family.slice(5))) ?? null;
-          if (!familyId) throw new OrderError(`${first}${where(form.pages)} is grouped with a form that isn't being imported as a new family. Pick a family.`);
+          const peer = Number(family.slice(5));
+          familyId = createdFamily.get(peer) ?? null;
+          if (!familyId) throw new OrderError(`${first}${where(form.pages)} shares a new family with ${readName(peer)}: import ${readName(peer)} first, or pick another family.`);
         } else if (family !== "new") {
           const [f] = await sql<{ id: string }[]>`select id from families where id = ${family}`;
           if (!f) throw new OrderError(`That family no longer exists${where(form.pages)}.`);
@@ -176,10 +262,10 @@ export async function applyImport(importId: string, decision: ImportDecision): P
         if (!familyId) {
           const [fam] = await sql<{ id: string }[]>`insert into families default values returning id`;
           familyId = fam.id;
+          newFamilyIds.add(fam.id);
           result.newFamilies++;
         }
         if (email && !contact) await sql`insert into family_contacts (family_id, email, name) values (${familyId}, ${email}, ${form.dancer.parent_name.trim() || null})`;
-        if (family === "new") createdFamily.set(index, familyId);
         const [existing] = await sql<typeof dancer[]>`
           select id, family_id, first_name, last_name from dancers
           where family_id = ${familyId} and lower(first_name) = lower(${first}) and lower(last_name) = lower(${last})`;
@@ -199,6 +285,7 @@ export async function applyImport(importId: string, decision: ImportDecision): P
         result.skipped.push(`${dancerName(dancer)}: order #${locked.code} is already ${locked.status.replace("_", " ")}`);
         continue;
       }
+      createdFamily.set(index, dancer.family_id);
       for (const l of lines) {
         const item = itemById.get(l.item_id)!;
         await sql`
@@ -212,26 +299,29 @@ export async function applyImport(importId: string, decision: ImportDecision): P
         insert into order_events (order_id, kind, actor, body)
         values (${order.id}, 'paper_form_imported', 'admin',
           ${`${lines.length} item${lines.length === 1 ? "" : "s"} for ${dancerName(dancer)} from ${imp.filename}${where(form.pages)}`})`;
+      const formSummary = `${lines.length} item${lines.length === 1 ? "" : "s"} for ${dancerName(dancer)}, order #${locked.code}`;
+      await sql`
+        insert into form_import_results (import_id, form_index, status, family_id, order_id, summary)
+        values (${importId}, ${index}, 'imported', ${dancer.family_id}, ${order.id}, ${formSummary})`;
       result.dancers++;
       result.lines += lines.length;
     }
 
-    if (createdFamily.size || result.newFamilies) {
-      const ids = [...new Set(createdFamily.values())];
+    if (newFamilyIds.size) {
       const [row] = await sql<{ n: number }[]>`
         select count(*)::int as n from families f
-        where f.id = any(${ids}::uuid[]) and not exists (select 1 from family_contacts c where c.family_id = f.id)`;
+        where f.id = any(${[...newFamilyIds]}::uuid[]) and not exists (select 1 from family_contacts c where c.family_id = f.id)`;
       result.noEmailFamilies = row.n;
     }
-    const summary =
+    result.summary =
       `Imported ${result.lines} item${result.lines === 1 ? "" : "s"} for ${result.dancers} dancer${result.dancers === 1 ? "" : "s"}` +
       (result.newDancers ? ` (${result.newDancers} new)` : "") +
       (result.noEmailFamilies
         ? `. ${result.noEmailFamilies} new famil${result.noEmailFamilies === 1 ? "y has" : "ies have"} no parent email yet: add one on the Roster page so they can sign in`
         : "") +
-      (result.skipped.length ? `. Skipped: ${result.skipped.join("; ")}` : "") +
+      (result.skipped.length ? `. Not imported: ${result.skipped.join("; ")}` : "") +
       ".";
-    await sql`update form_imports set status = 'imported', imported_at = now(), import_summary = ${summary} where id = ${importId}`;
+    await closeIfDone(sql, importId);
     return result;
   })) as ImportResult;
 }

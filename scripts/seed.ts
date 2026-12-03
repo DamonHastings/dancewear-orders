@@ -24,7 +24,7 @@ async function main() {
         {
           name: it.name, style_code: it.style_code ?? null, supplier_id: it.supplier ? suppliers.get(it.supplier) ?? null : null,
           supplier_url: null, image_url: null, colors: it.colors ?? [], price_cents: 0, cost_cents: 0,
-          printed_name: Boolean(it.printed_name), printed_name_fee_cents: 0, embroidery: false, embroidery_fee_cents: 0,
+          printed_name: Boolean(it.printed_name), printed_name_fee_cents: 0, embroidery: true, embroidery_fee_cents: 0, // any item can be embroidered
           sort: i * 10, active: true,
         },
         { youth: it.youth, adult: it.adult },

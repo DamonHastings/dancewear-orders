@@ -34,7 +34,7 @@ test("Family: order, approve and pay", async ({ browser }) => {
   await show(tee);
   await tee.getByRole("button", { name: "Add" }).click();
   await pickSize(tee, "youth", "M");
-  await tee.getByRole("checkbox").check();
+  await tee.getByRole("checkbox", { name: /Print a name/ }).check();
   await pause(page, 800);
   await tee.getByRole("button", { name: "More" }).click();
   await caption(page, "Two of them, so she has a spare", 1500);

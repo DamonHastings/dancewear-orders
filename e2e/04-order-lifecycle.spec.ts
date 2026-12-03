@@ -47,7 +47,7 @@ test.describe.serial("Order lifecycle", () => {
     await expect(family.getByText("Maya's Studio T-shirt: Pick a size.")).toBeVisible();
 
     await pickSize(tee, "youth", "M");
-    await tee.getByRole("checkbox").check();
+    await tee.getByRole("checkbox", { name: /Print a name/ }).check();
     await expect(tee.getByLabel("Name to print")).toHaveValue("MAYA");
     await tee.getByRole("button", { name: "More" }).click();
 

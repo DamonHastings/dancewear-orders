@@ -89,6 +89,8 @@ export type ReviewLine = {
 };
 
 export type ReviewForm = {
+  /** Position of this form in the upload; stays the same as other forms are imported or removed. */
+  index: number;
   include: boolean;
   pages: number[];
   read_name: string;
@@ -235,13 +237,13 @@ export function destinationFor(
   choice: DancerChoice,
   roster: RosterDancer[],
   ctx: OrderContext,
-  peers: Pick<ReviewForm, "read_name" | "pages">[] = [],
+  peers: Pick<ReviewForm, "index" | "read_name" | "pages">[] = [],
 ): { text: string; ok: boolean } {
   let familyId: string | undefined;
   if (choice.mode === "existing") {
     familyId = roster.find((r) => r.id === choice.dancer_id)?.family_id;
   } else if (choice.family.startsWith("form:")) {
-    const peer = peers[Number(choice.family.slice(5))];
+    const peer = peers.find((p) => p.index === Number(choice.family.slice(5)));
     const where = peer?.pages.length ? ` (page ${peer.pages.join(", ")})` : "";
     return { text: `Joins ${peer?.read_name ?? "another form"}'s new family${where}, on one shared order`, ok: Boolean(peer) };
   } else if (choice.family !== "new") {
@@ -266,7 +268,7 @@ const sameLine = (a: { item_id: string; size_id: string | null }, b: { item_id: 
   a.item_id === b.item_id && (a.size_id || null) === (b.size_id || null);
 
 export function buildReview(forms: ExtractedForm[], items: CatalogItem[], roster: RosterDancer[], ctx: OrderContext = { orders: {}, lines: {} }): ReviewForm[] {
-  const reviews = forms.map((f) => {
+  const reviews = forms.map((f, index) => {
     const { dancer, match } = matchDancer(roster, f);
     const read = {
       first_name: f.dancer_first_name.trim(),
@@ -290,6 +292,7 @@ export function buildReview(forms: ExtractedForm[], items: CatalogItem[], roster
       }
     }
     return {
+      index,
       include: lines.some((l) => l.include) && destinationFor(choice, roster, ctx).ok,
       pages: f.pages,
       read_name: `${read.first_name} ${read.last_name}`.trim() || "(no name)",

@@ -87,6 +87,10 @@ test.describe.serial("New family", () => {
     const top = itemCard(page, "Cropped acro top");
     await top.getByRole("button", { name: "Add" }).click();
     await pickSize(top, "youth", "MC");
+    // Any item can be embroidered, not only the printed InkMonkey ones; the text starts as the dancer's name.
+    await top.getByRole("checkbox", { name: /Embroider/ }).check();
+    await expect(top.getByLabel("Embroidery text")).toHaveValue("Lily");
+    await expect(top.getByRole("checkbox", { name: /Print a name/ })).toHaveCount(0);
     await page.getByRole("button", { name: "Submit for review" }).click();
     await expect(page.getByText("Lily's Cropped acro top: Pick a color.")).toBeVisible();
     await top.getByRole("button", { name: "Navy" }).click();

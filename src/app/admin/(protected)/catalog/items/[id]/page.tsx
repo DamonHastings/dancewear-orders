@@ -47,7 +47,7 @@ export default async function ItemPage(props: PageProps<"/admin/catalog/items/[i
             <input name="printed_name_fee" inputMode="decimal" placeholder="fee $" defaultValue={dollars(item?.printed_name_fee_cents)} className={`${inputClass} w-24`} />
           </div>
           <div className="flex items-center gap-3">
-            <label className="flex items-center gap-2"><input type="checkbox" name="embroidery" defaultChecked={item?.embroidery} className={check} /> Embroidery</label>
+            <label className="flex items-center gap-2"><input type="checkbox" name="embroidery" defaultChecked={item?.embroidery ?? true} className={check} /> Embroidery</label>
             <input name="embroidery_fee" inputMode="decimal" placeholder="fee $" defaultValue={dollars(item?.embroidery_fee_cents)} className={`${inputClass} w-24`} />
           </div>
           <Field label="Sort order"><input name="sort" type="number" defaultValue={item?.sort ?? 100} className={inputClass} /></Field>

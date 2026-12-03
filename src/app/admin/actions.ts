@@ -24,7 +24,7 @@ import {
 import { config } from "@/lib/config";
 import { db } from "@/lib/db";
 import { sendEmail } from "@/lib/email";
-import { applyImport, discardImport, getImport, ImportDecision } from "@/lib/form-import";
+import { applyImport, discardImport, dismissForm, getImport, ImportDecision, restoreForm } from "@/lib/form-import";
 import { supplierOrderEmail } from "@/lib/messages";
 import { notifyBilled, notifyPaid, notifyQuoted } from "@/lib/notify";
 import {
@@ -404,16 +404,41 @@ export async function applyImportAction(importId: string, decision: unknown): Pr
   await requireAdmin();
   const parsed = ImportDecision.safeParse(decision);
   if (!parsed.success) return { error: "Something was off with that import. Reload the page and try again." };
-  let summary: string;
+  let result;
   try {
-    await applyImport(importId, parsed.data);
-    summary = (await getImport(importId))?.import_summary ?? "Imported.";
+    result = await applyImport(importId, parsed.data);
   } catch (e) {
     if (e instanceof OrderError) return { error: e.message };
     throw e;
   }
+  if (result.dancers === 0) return { error: `Nothing imported. ${result.skipped.join("; ")}.` };
   revalidatePath("/admin");
-  back(`/admin/import/${importId}`, summary);
+  back(`/admin/import/${importId}`, result.summary);
+}
+
+/** Take one form out of review without importing it. */
+export async function dismissFormAction(importId: string, index: number) {
+  await requireAdmin();
+  try {
+    await dismissForm(importId, index);
+  } catch (e) {
+    if (e instanceof OrderError) back(`/admin/import/${importId}`, `Couldn't remove it: ${e.message}`);
+    throw e;
+  }
+  back(`/admin/import/${importId}`, "Removed that form. Nothing from it was imported.");
+}
+
+/** Bring a removed form back into review. */
+export async function restoreFormAction(form: FormData) {
+  await requireAdmin();
+  const id = str(form, "id");
+  try {
+    await restoreForm(id, Number(str(form, "index")));
+  } catch (e) {
+    if (e instanceof OrderError) back(`/admin/import/${id}`, `Couldn't put it back: ${e.message}`);
+    throw e;
+  }
+  back(`/admin/import/${id}`, "Put the form back for review.");
 }
 
 export async function discardImportAction(form: FormData) {
@@ -421,5 +446,5 @@ export async function discardImportAction(form: FormData) {
   const id = str(form, "id");
   const imp = await getImport(id);
   await discardImport(id);
-  back(`/admin/import${imp ? `?w=${imp.window_id}` : ""}`, "Upload discarded. Nothing was imported.");
+  back(`/admin/import${imp ? `?w=${imp.window_id}` : ""}`, "Upload discarded. The forms still in review weren't imported.");
 }
