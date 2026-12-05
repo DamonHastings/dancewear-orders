@@ -13,7 +13,12 @@ export type BuilderItem = {
   sizes: { id: string; label: string; size_group: "youth" | "adult"; price_cents: number | null }[];
 };
 
-export type BuilderDancer = { id: string; first_name: string; last_name: string };
+export type BuilderDancer = { id: string; first_name: string; last_name: string; nickname?: string | null };
+
+/** What to call the dancer: their nickname, else their first name. */
+export function callName(d: { first_name: string; nickname?: string | null }): string {
+  return d.nickname?.trim() || d.first_name;
+}
 
 export type BuilderLine = {
   key: string;

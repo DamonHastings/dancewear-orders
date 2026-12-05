@@ -70,6 +70,11 @@ describe("matchDancer", () => {
   it("finds no one for a new dancer", () => {
     expect(matchDancer(roster, { dancer_first_name: "Zoe", dancer_last_name: "Okafor", parent_email: null })).toEqual({ dancer: null, match: "none" });
   });
+  it("matches the name a dancer goes by", () => {
+    const withNick: RosterDancer[] = [...roster, { id: "ceci", family_id: "brown", first_name: "Cecilia", last_name: "Brown", nickname: "Ceci", team: null, family_label: "Brown family", emails: [] }];
+    expect(matchDancer(withNick, { dancer_first_name: "Ceci", dancer_last_name: "Brown", parent_email: null })).toMatchObject({ match: "exact", dancer: { id: "ceci" } });
+    expect(matchDancer(withNick, { dancer_first_name: "Ceci", dancer_last_name: "Browne", parent_email: null })).toMatchObject({ match: "likely", dancer: { id: "ceci" } });
+  });
 });
 
 describe("buildReview", () => {

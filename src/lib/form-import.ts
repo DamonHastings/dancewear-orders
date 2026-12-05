@@ -129,7 +129,7 @@ export async function catalogForMatching(windowId: string): Promise<CatalogItem[
 
 export async function rosterForMatching(): Promise<RosterDancer[]> {
   return (await listFamilies()).flatMap((f) =>
-    f.dancers.map((d) => ({ id: d.id, family_id: f.id, first_name: d.first_name, last_name: d.last_name, team: d.team, family_label: familyLabel(f), emails: f.contacts.map((c) => c.email) })),
+    f.dancers.map((d) => ({ id: d.id, family_id: f.id, first_name: d.first_name, last_name: d.last_name, nickname: d.nickname, team: d.team, family_label: familyLabel(f), emails: f.contacts.map((c) => c.email) })),
   );
 }
 

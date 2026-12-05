@@ -386,7 +386,7 @@ export async function addDancerAction(form: FormData) {
   await requireAdmin();
   const familyId = str(form, "family_id");
   if (!str(form, "first_name")) back(`/admin/roster/${familyId}`, "Couldn't add: enter a first name.");
-  await addDancer(familyId, { first_name: str(form, "first_name"), last_name: str(form, "last_name"), team: str(form, "team") || null }, "admin");
+  await addDancer(familyId, { first_name: str(form, "first_name"), last_name: str(form, "last_name"), nickname: str(form, "nickname") || null, team: str(form, "team") || null }, "admin");
   back(`/admin/roster/${familyId}`, "Dancer added.");
 }
 
@@ -394,7 +394,7 @@ export async function updateDancerAction(form: FormData) {
   await requireAdmin();
   const familyId = str(form, "family_id");
   if (!str(form, "first_name")) back(`/admin/roster/${familyId}`, "Couldn't save: enter a first name.");
-  await updateDancer(str(form, "id"), { first_name: str(form, "first_name"), last_name: str(form, "last_name"), team: str(form, "team") || null });
+  await updateDancer(str(form, "id"), { first_name: str(form, "first_name"), last_name: str(form, "last_name"), nickname: str(form, "nickname") || null, team: str(form, "team") || null });
   back(`/admin/roster/${familyId}`, "Dancer saved.");
 }
 

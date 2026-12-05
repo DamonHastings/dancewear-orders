@@ -122,7 +122,7 @@ export function FormImportReview({
                     <option value={NEW}>New dancer (from the form)</option>
                     {sortedRoster.map((d) => (
                       <option key={d.id} value={d.id}>
-                        {d.first_name} {d.last_name}: {d.family_label}
+                        {d.first_name}{d.nickname ? ` (${d.nickname})` : ""} {d.last_name}: {d.family_label}
                       </option>
                     ))}
                   </select>

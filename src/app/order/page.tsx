@@ -41,7 +41,7 @@ export default async function OrderPage() {
         </div>
       )}
       <OrderBuilder
-        dancers={family.dancers.map((d) => ({ id: d.id, first_name: d.first_name, last_name: d.last_name }))}
+        dancers={family.dancers.map((d) => ({ id: d.id, first_name: d.first_name, last_name: d.last_name, nickname: d.nickname }))}
         items={items.map((i) => ({
           id: i.id,
           name: i.name,

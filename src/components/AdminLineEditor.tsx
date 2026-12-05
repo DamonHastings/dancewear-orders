@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { lineProblem, type BuilderDancer, type BuilderItem, type BuilderLine } from "@/lib/builder";
+import { callName, lineProblem, type BuilderDancer, type BuilderItem, type BuilderLine } from "@/lib/builder";
 import { catalogUnitPrice, formatUsd } from "@/lib/pricing";
 import { Button, Notice, cx } from "./ui";
 
@@ -82,7 +82,7 @@ export function AdminLineEditor({
                 <tr key={l.key} className={cx("border-t border-line align-top [&_td]:px-2 [&_td]:py-2", problem && "bg-warn-soft/40")}>
                   <td>
                     <select disabled={!editable} className={cell} value={l.dancer_id} onChange={(e) => update(l.key, { dancer_id: e.target.value })}>
-                      {dancers.map((d) => <option key={d.id} value={d.id}>{d.first_name}</option>)}
+                      {dancers.map((d) => <option key={d.id} value={d.id}>{callName(d)}</option>)}
                     </select>
                   </td>
                   <td>

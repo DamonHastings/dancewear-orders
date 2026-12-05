@@ -64,7 +64,7 @@ export async function addMyDancer(_: FormState, form: FormData): Promise<FormSta
   const familyId = await requireFamily();
   const first = str(form, "first_name");
   if (!first) return { error: "Enter your dancer's first name." };
-  await addDancer(familyId, { first_name: first, last_name: str(form, "last_name"), team: null }, "family");
+  await addDancer(familyId, { first_name: first, last_name: str(form, "last_name"), nickname: str(form, "nickname") || null, team: null }, "family");
   revalidatePath("/", "layout");
   return { ok: `Added ${first}.` };
 }

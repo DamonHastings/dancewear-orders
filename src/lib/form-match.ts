@@ -38,7 +38,7 @@ export type CatalogItem = {
   sizes: { id: string; label: string; size_group: "youth" | "adult" }[];
 };
 
-export type RosterDancer = { id: string; family_id: string; first_name: string; last_name: string; team: string | null; family_label: string; emails: string[] };
+export type RosterDancer = { id: string; family_id: string; first_name: string; last_name: string; nickname?: string | null; team: string | null; family_label: string; emails: string[] };
 
 /** The window's existing orders, so the review can say where each form lands. */
 export type OrderContext = {
@@ -174,16 +174,18 @@ export function matchDancer(roster: RosterDancer[], form: Pick<ExtractedForm, "d
   if (!first) return { dancer: null, match: "none" };
 
   const unique = (list: RosterDancer[]) => (list.length === 1 ? list[0] : null);
-  const exact = unique(roster.filter((d) => normalizeName(d.first_name) === first && normalizeName(d.last_name) === last));
+  // A paper form may give the name the dancer goes by ("Ceci" for Cecilia).
+  const firstIs = (d: RosterDancer) => normalizeName(d.first_name) === first || (!!d.nickname && normalizeName(d.nickname) === first);
+  const exact = unique(roster.filter((d) => firstIs(d) && normalizeName(d.last_name) === last));
   if (exact) return { dancer: exact, match: "exact" };
   if (email) {
-    const sameFamily = unique(roster.filter((d) => d.emails.includes(email) && normalizeName(d.first_name) === first));
+    const sameFamily = unique(roster.filter((d) => d.emails.includes(email) && firstIs(d)));
     if (sameFamily) return { dancer: sameFamily, match: "exact" };
   }
   const close = unique(
     roster.filter((d) => {
       const f = normalizeName(d.first_name), l = normalizeName(d.last_name);
-      return (f === first && last && editDistance(l, last) <= 2) || (l === last && last && editDistance(f, first) <= 1);
+      return (firstIs(d) && last && editDistance(l, last) <= 2) || (l === last && last && editDistance(f, first) <= 1);
     }),
   );
   if (close) return { dancer: close, match: "likely" };

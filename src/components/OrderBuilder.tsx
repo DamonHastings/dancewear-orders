@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState, useTransition } from "react";
-import { lineProblem, type BuilderDancer, type BuilderItem, type BuilderLine } from "@/lib/builder";
+import { callName, lineProblem, type BuilderDancer, type BuilderItem, type BuilderLine } from "@/lib/builder";
 import { formatUsd } from "@/lib/pricing";
 import { Badge, Button, Card, Notice, cx } from "./ui";
 
@@ -69,7 +69,7 @@ export function OrderBuilder({
   const problems = lines.flatMap((l) => {
     const p = lineProblem(l, itemById.get(l.item_id));
     const d = dancers.find((x) => x.id === l.dancer_id);
-    return p ? [{ key: l.key, dancerId: l.dancer_id, text: `${d?.first_name}'s ${itemById.get(l.item_id)?.name ?? "item"}: ${p}` }] : [];
+    return p ? [{ key: l.key, dancerId: l.dancer_id, text: `${d ? callName(d) : "Dancer"}'s ${itemById.get(l.item_id)?.name ?? "item"}: ${p}` }] : [];
   });
   const totalQty = lines.reduce((s, l) => s + l.qty, 0);
 
@@ -116,14 +116,14 @@ export function OrderBuilder({
                   bad && d.id !== dancer.id && "ring-danger text-danger",
                 )}
               >
-                {d.first_name} {n > 0 && <span className="opacity-70">({n})</span>}
+                {callName(d)} {n > 0 && <span className="opacity-70">({n})</span>}
               </button>
             );
           })}
         </div>
       )}
 
-      <h2 className="mb-3 text-xl font-semibold tracking-tight">For {dancer.first_name}</h2>
+      <h2 className="mb-3 text-xl font-semibold tracking-tight">For {callName(dancer)}</h2>
       <div className="space-y-3">
         {items.map((item) => {
           const mine = lines.filter((l) => l.dancer_id === dancer.id && l.item_id === item.id);
@@ -248,7 +248,7 @@ function LineEditor({
             type="checkbox"
             className="size-4 accent-brand"
             checked={line.printed_name != null}
-            onChange={(e) => onChange({ printed_name: e.target.checked ? dancer.first_name.toUpperCase() : null })}
+            onChange={(e) => onChange({ printed_name: e.target.checked ? callName(dancer).toUpperCase() : null })}
           />
           <span>Print a name{item.printed_name_fee_cents > 0 && ` (+${formatUsd(item.printed_name_fee_cents)})`}</span>
           {line.printed_name != null && (
@@ -269,7 +269,7 @@ function LineEditor({
             type="checkbox"
             className="size-4 accent-brand"
             checked={line.embroidery}
-            onChange={(e) => onChange({ embroidery: e.target.checked, embroidery_text: e.target.checked ? line.embroidery_text ?? dancer.first_name : null })}
+            onChange={(e) => onChange({ embroidery: e.target.checked, embroidery_text: e.target.checked ? line.embroidery_text ?? callName(dancer) : null })}
           />
           <span>Embroider{item.embroidery_fee_cents > 0 && ` (+${formatUsd(item.embroidery_fee_cents)})`}</span>
           {line.embroidery && (

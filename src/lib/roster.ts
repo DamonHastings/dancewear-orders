@@ -2,12 +2,15 @@ import "server-only";
 import { isEmail, normalizeEmail } from "./text";
 import type { Tx } from "./catalog";
 import { db } from "./db";
+export { callName } from "./builder";
 
 export type Dancer = {
   id: string;
   family_id: string;
   first_name: string;
   last_name: string;
+  /** What they go by, if not their first name. */
+  nickname: string | null;
   team: string | null;
   added_by: "admin" | "family";
 };
@@ -21,8 +24,18 @@ export type Family = {
   dancers: Dancer[];
 };
 
-export function dancerName(d: Pick<Dancer, "first_name" | "last_name">): string {
-  return [d.first_name, d.last_name].filter(Boolean).join(" ");
+/** Official name, with the nickname if there is one: "Cecilia (Ceci) Brown". */
+export function dancerName(d: Pick<Dancer, "first_name" | "last_name"> & { nickname?: string | null }): string {
+  const nick = d.nickname?.trim();
+  const first = nick && nick.toLowerCase() !== d.first_name.trim().toLowerCase() ? `${d.first_name} (${nick})` : d.first_name;
+  return [first, d.last_name].filter(Boolean).join(" ");
+}
+
+/** "Geneva (Eva)" or 'Eveline "Evie"' into a first name and a nickname. */
+export function splitNickname(first: string): { first_name: string; nickname: string | null } {
+  const m = first.trim().match(/^(.+?)\s*(?:\((.+?)\)|["“”'‘’](.+?)["“”'‘’])\s*$/);
+  if (!m) return { first_name: first.trim(), nickname: null };
+  return { first_name: m[1].trim(), nickname: (m[2] ?? m[3]).trim() || null };
 }
 
 /** "Rodriguez family", from the family name or the first dancer's last name. */
@@ -69,19 +82,24 @@ export async function listTeams(): Promise<string[]> {
   return rows.map((r) => r.team);
 }
 
-export async function addDancer(familyId: string, input: { first_name: string; last_name: string; team?: string | null }, addedBy: "admin" | "family") {
+export async function addDancer(
+  familyId: string,
+  input: { first_name: string; last_name: string; nickname?: string | null; team?: string | null },
+  addedBy: "admin" | "family",
+) {
   const first = input.first_name.trim();
   if (!first) throw new Error("First name is required");
   const [d] = await db()<Dancer[]>`
-    insert into dancers (family_id, first_name, last_name, team, added_by)
-    values (${familyId}, ${first}, ${input.last_name.trim()}, ${input.team?.trim() || null}, ${addedBy})
+    insert into dancers (family_id, first_name, last_name, nickname, team, added_by)
+    values (${familyId}, ${first}, ${input.last_name.trim()}, ${input.nickname?.trim() || null}, ${input.team?.trim() || null}, ${addedBy})
     returning *`;
   return d;
 }
 
-export async function updateDancer(id: string, input: { first_name: string; last_name: string; team: string | null }) {
+export async function updateDancer(id: string, input: { first_name: string; last_name: string; nickname: string | null; team: string | null }) {
   await db()`
-    update dancers set first_name = ${input.first_name.trim()}, last_name = ${input.last_name.trim()}, team = ${input.team?.trim() || null}
+    update dancers set first_name = ${input.first_name.trim()}, last_name = ${input.last_name.trim()},
+      nickname = ${input.nickname?.trim() || null}, team = ${input.team?.trim() || null}
     where id = ${id}`;
 }
 
@@ -112,7 +130,7 @@ async function replaceEmails(sql: Tx, id: string, input: string[]) {
   }
 }
 
-export type RosterRow = { first_name: string; last_name: string; team: string | null; emails: string[]; parent_name: string | null };
+export type RosterRow = { first_name: string; last_name: string; nickname: string | null; team: string | null; emails: string[]; parent_name: string | null };
 
 type Columns = { first: number; last: number; full: number; emails: number[]; team: number; parent: number };
 
@@ -172,6 +190,8 @@ export function parseRosterCsv(text: string): { rows: RosterRow[]; errors: strin
     const at = (n: number) => (n >= 0 ? cols[n] ?? "" : "");
     let [first, last] = [at(columns.first), at(columns.last)];
     if (columns.full >= 0) [first, last] = splitFullName(at(columns.full));
+    const named = splitNickname(first);
+    first = named.first_name;
     const emailText = columns.emails.map(at).join(" ");
     const emails = [...new Set(emailText.split(/[;,\s]+/).map(normalizeEmail).filter(Boolean))];
     if (!first || emails.length === 0) {
@@ -183,7 +203,7 @@ export function parseRosterCsv(text: string): { rows: RosterRow[]; errors: strin
       errors.push(`Line ${i + 1}: "${bad}" isn't a valid email`);
       return;
     }
-    rows.push({ first_name: first, last_name: last, team: at(columns.team) || null, emails, parent_name: at(columns.parent) || null });
+    rows.push({ first_name: first, last_name: last, nickname: named.nickname, team: at(columns.team) || null, emails, parent_name: at(columns.parent) || null });
   });
   return { rows, errors };
 }
@@ -268,10 +288,10 @@ export async function importRoster(rows: RosterRow[]): Promise<RosterImportResul
         select id from dancers where family_id = ${familyId}
           and lower(btrim(first_name)) = lower(${r.first_name}) and lower(btrim(last_name)) = lower(${r.last_name})`;
       if (existing) {
-        await sql`update dancers set team = coalesce(${r.team}, team) where id = ${existing.id}`;
+        await sql`update dancers set team = coalesce(${r.team}, team), nickname = coalesce(${r.nickname}, nickname) where id = ${existing.id}`;
         result.updated++;
       } else {
-        await sql`insert into dancers (family_id, first_name, last_name, team) values (${familyId}, ${r.first_name}, ${r.last_name}, ${r.team})`;
+        await sql`insert into dancers (family_id, first_name, last_name, nickname, team) values (${familyId}, ${r.first_name}, ${r.last_name}, ${r.nickname}, ${r.team})`;
         result.dancers++;
       }
     }

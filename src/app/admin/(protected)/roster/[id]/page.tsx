@@ -61,18 +61,20 @@ export default async function FamilyPage(props: PageProps<"/admin/roster/[id]">)
         <h2 className="mb-3 text-base font-semibold">Dancers</h2>
         <div className="space-y-2">
           {family.dancers.map((d) => (
-            <form key={d.id} action={updateDancerAction} className="grid grid-cols-[1fr_1fr_1fr_auto] gap-2">
+            <form key={d.id} action={updateDancerAction} className="grid grid-cols-[1fr_1fr_1fr_1fr_auto] gap-2">
               <input type="hidden" name="id" value={d.id} />
               <input type="hidden" name="family_id" value={family.id} />
               <input name="first_name" defaultValue={d.first_name} required className={cell} aria-label="First name" />
+              <input name="nickname" defaultValue={d.nickname ?? ""} placeholder="Nickname" className={cell} aria-label="Nickname" />
               <input name="last_name" defaultValue={d.last_name} className={cell} aria-label="Last name" />
               <input name="team" defaultValue={d.team ?? ""} placeholder="Team" className={cell} aria-label="Team" />
               <button className={buttonClass({ size: "sm", variant: "secondary" })}>Save</button>
             </form>
           ))}
-          <form action={addDancerAction} className="grid grid-cols-[1fr_1fr_1fr_auto] gap-2 border-t border-line pt-3">
+          <form action={addDancerAction} className="grid grid-cols-[1fr_1fr_1fr_1fr_auto] gap-2 border-t border-line pt-3">
             <input type="hidden" name="family_id" value={family.id} />
             <input name="first_name" required placeholder="First name" className={cell} />
+            <input name="nickname" placeholder="Nickname" className={cell} />
             <input name="last_name" placeholder="Last name" className={cell} />
             <input name="team" placeholder="Team" className={cell} />
             <button className={buttonClass({ size: "sm" })}>Add</button>

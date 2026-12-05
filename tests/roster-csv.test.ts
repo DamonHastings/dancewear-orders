@@ -4,7 +4,7 @@ import { parseRosterCsv } from "@/lib/roster";
 describe("parseRosterCsv", () => {
   it("reads the plain column order with no header", () => {
     expect(parseRosterCsv("Maya,Rodriguez,maria@example.com;carlos@example.com,Junior,Maria Rodriguez").rows).toEqual([
-      { first_name: "Maya", last_name: "Rodriguez", emails: ["maria@example.com", "carlos@example.com"], team: "Junior", parent_name: "Maria Rodriguez" },
+      { first_name: "Maya", last_name: "Rodriguez", nickname: null, emails: ["maria@example.com", "carlos@example.com"], team: "Junior", parent_name: "Maria Rodriguez" },
     ]);
   });
 
@@ -17,8 +17,8 @@ describe("parseRosterCsv", () => {
     expect(parseRosterCsv(csv)).toEqual({
       errors: [],
       rows: [
-        { first_name: "Harper", last_name: "Nguyen", emails: ["kim@example.com", "tom@example.com"], team: "Mini", parent_name: "Kim Nguyen" },
-        { first_name: "Ella", last_name: "Nguyen", emails: ["kim@example.com"], team: null, parent_name: "Kim Nguyen" },
+        { first_name: "Harper", last_name: "Nguyen", nickname: null, emails: ["kim@example.com", "tom@example.com"], team: "Mini", parent_name: "Kim Nguyen" },
+        { first_name: "Ella", last_name: "Nguyen", nickname: null, emails: ["kim@example.com"], team: null, parent_name: "Kim Nguyen" },
       ],
     });
   });

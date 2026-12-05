@@ -79,6 +79,7 @@ export default async function Home() {
                     <Field label="First name"><input name="first_name" required className={inputClass} /></Field>
                     <Field label="Last name"><input name="last_name" className={inputClass} /></Field>
                   </div>
+                  <Field label="Goes by (optional)"><input name="nickname" placeholder="Nickname, if different" className={inputClass} /></Field>
                 </StateForm>
               </details>
             </section>

@@ -89,7 +89,7 @@ export default async function AdminOrderPage(props: PageProps<"/admin/orders/[id
         <h2 className="mb-2 text-base font-semibold">Items</h2>
         {!editable && <p className="mb-2 text-sm text-muted">Lines are locked once an order is billed.</p>}
         <AdminLineEditor
-          dancers={family.dancers.map((d) => ({ id: d.id, first_name: d.first_name, last_name: d.last_name }))}
+          dancers={family.dancers.map((d) => ({ id: d.id, first_name: d.first_name, last_name: d.last_name, nickname: d.nickname }))}
           items={items.map((i) => ({ ...i, sizes: i.sizes.map((s) => ({ id: s.id, label: s.label, size_group: s.size_group, price_cents: s.price_cents })) }))}
           initialLines={lines.map(toBuilderLine)}
           editable={editable}
