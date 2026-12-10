@@ -165,6 +165,7 @@ async function validateLines(sql: Tx, order: Order, lines: LineInput[], opts: { 
     if (l.size_id && sizeItem.get(l.size_id) !== l.item_id) throw new OrderError("That size doesn't belong to the item.");
     if (!Number.isInteger(l.qty) || l.qty < 1 || l.qty > 20) throw new OrderError("Quantity must be between 1 and 20.");
     if (l.color && !item.colors.includes(l.color)) throw new OrderError("That color isn't available.");
+    if (!l.color) l.color = item.colors[0] ?? null; // no color picked: the item's first (or only) color
     if (!item.printed_name) l.printed_name = null;
     if (!item.embroidery) { l.embroidery = false; l.embroidery_text = null; }
     l.printed_name = l.printed_name?.trim().slice(0, 30) || null;
@@ -317,7 +318,7 @@ export async function assignItem(input: {
   required: boolean;
 }): Promise<{ added: number; skipped: number }> {
   return (await db().begin(async (sql) => {
-    const [item] = await sql<{ id: string; window_id: string }[]>`select id, window_id from items where id = ${input.itemId}`;
+    const [item] = await sql<{ id: string; window_id: string; colors: string[] }[]>`select id, window_id, colors from items where id = ${input.itemId}`;
     if (!item || item.window_id !== input.windowId) throw new OrderError("That item isn't in this order window.");
     let added = 0, skipped = 0;
     const dancers = await sql<{ id: string; family_id: string }[]>`select id, family_id from dancers where id = any(${input.dancerIds}::uuid[])`;
@@ -328,8 +329,8 @@ export async function assignItem(input: {
       const [dup] = await sql`select 1 from order_lines where order_id = ${order.id} and dancer_id = ${d.id} and item_id = ${input.itemId}`;
       if (dup) { skipped++; continue; }
       await sql`
-        insert into order_lines (order_id, dancer_id, item_id, size_id, source, required)
-        values (${order.id}, ${d.id}, ${input.itemId}, ${input.sizeId}, 'studio', ${input.required})`;
+        insert into order_lines (order_id, dancer_id, item_id, size_id, color, source, required)
+        values (${order.id}, ${d.id}, ${input.itemId}, ${input.sizeId}, ${item.colors[0] ?? null}, 'studio', ${input.required})`;
       await addEvent(sql, order.id, "item_assigned", "admin", null);
       added++;
     }

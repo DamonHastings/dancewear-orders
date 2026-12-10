@@ -86,7 +86,7 @@ export function AdminLineEditor({
                     </select>
                   </td>
                   <td>
-                    <select disabled={!editable} className={cx(cell, "max-w-44")} value={l.item_id} onChange={(e) => update(l.key, { item_id: e.target.value, size_id: null, color: null })}>
+                    <select disabled={!editable} className={cx(cell, "max-w-44")} value={l.item_id} onChange={(e) => update(l.key, { item_id: e.target.value, size_id: null, color: itemById.get(e.target.value)?.colors[0] ?? null })}>
                       <option value="">Item…</option>
                       {items.map((i) => <option key={i.id} value={i.id}>{i.name}</option>)}
                     </select>

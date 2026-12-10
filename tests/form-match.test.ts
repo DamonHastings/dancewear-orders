@@ -101,7 +101,8 @@ describe("buildReview", () => {
     expect(r.lines[0]).toMatchObject({ include: false, item_id: "" });
     expect(r.lines[0].warnings[0]).toContain("Not in the catalog");
     expect(r.lines[1].warnings).toContain(`Size "XXXL" isn't one of this item's sizes`);
-    expect(r.lines[2].warnings).toContain("No color marked");
+    expect(r.lines[2].color).toBe("Black"); // defaults to the first color
+    expect(r.lines[2].warnings).toContain("No color marked, so it's Black");
     expect(r.lines[3].warnings).toContain("Hard to read: circle between M and L");
     expect(r.lines[4]).toMatchObject({ qty: 20 });
   });

@@ -81,7 +81,7 @@ test.describe.serial("New family", () => {
     await expect(page.getByRole("link", { name: "Finish your order" })).toBeVisible();
   });
 
-  test("colors are required for items that have them", async ({ page }) => {
+  test("items with colors start on their first color", async ({ page }) => {
     await signInFamily(page, email);
     await page.goto("/order");
     const top = itemCard(page, "Cropped acro top");
@@ -91,9 +91,10 @@ test.describe.serial("New family", () => {
     await top.getByRole("checkbox", { name: /Embroider/ }).check();
     await expect(top.getByLabel("Embroidery text")).toHaveValue("Lily");
     await expect(top.getByRole("checkbox", { name: /Print a name/ })).toHaveCount(0);
-    await page.getByRole("button", { name: "Submit for review" }).click();
-    await expect(page.getByText("Lily's Cropped acro top: Pick a color.")).toBeVisible();
+    await expect(top.getByRole("button", { name: "Black" })).toHaveClass(/bg-brand /);
+    await expect(top.getByRole("button", { name: "Navy" })).not.toHaveClass(/bg-brand /);
     await top.getByRole("button", { name: "Navy" }).click();
+    await expect(top.getByRole("button", { name: "Navy" })).toHaveClass(/bg-brand /);
     await top.getByRole("button", { name: "Remove" }).click();
     await page.getByRole("button", { name: "Save", exact: true }).click();
     await expect(page.getByText("Saved. Submit when you're ready")).toBeVisible();

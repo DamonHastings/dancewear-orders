@@ -54,7 +54,7 @@ export function OrderBuilder({
         dancer_id: dancer.id,
         item_id: item.id,
         size_id: sizes.length === 1 ? sizes[0].id : null,
-        color: item.colors.length === 1 ? item.colors[0] : null,
+        color: item.colors[0] ?? null, // the first color unless they pick another
         qty: 1,
         printed_name: null,
         embroidery: false,

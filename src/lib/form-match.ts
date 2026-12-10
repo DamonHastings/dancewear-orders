@@ -210,7 +210,12 @@ export function reviewLine(items: CatalogItem[], l: ExtractedLine): ReviewLine {
   let color = "";
   if (item && item.colors.length) {
     color = item.colors.find((c) => c.toLowerCase() === (l.color ?? "").trim().toLowerCase()) ?? "";
-    if (!color) warnings.push(l.color ? `Color "${l.color}" isn't offered` : "No color marked");
+    if (!color) {
+      // Default to the first color; only worth a warning when there was a choice to make.
+      color = item.colors[0];
+      if (l.color) warnings.push(`Color "${l.color}" isn't offered, so it's ${color}`);
+      else if (item.colors.length > 1) warnings.push(`No color marked, so it's ${color}`);
+    }
   }
   if (l.unclear) warnings.push(l.note ? `Hard to read: ${l.note}` : "Hard to read on the form");
   else if (l.note) warnings.push(l.note);

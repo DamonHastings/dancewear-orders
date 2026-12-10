@@ -290,7 +290,7 @@ export async function applyImport(importId: string, decision: ImportDecision): P
         const item = itemById.get(l.item_id)!;
         await sql`
           insert into order_lines (order_id, dancer_id, item_id, size_id, color, qty, printed_name, embroidery, embroidery_text, source)
-          values (${order.id}, ${dancer.id}, ${item.id}, ${l.size_id || null}, ${l.color || null}, ${l.qty},
+          values (${order.id}, ${dancer.id}, ${item.id}, ${l.size_id || null}, ${l.color || item.colors[0] || null}, ${l.qty},
             ${item.printed_name && l.printed_name.trim() ? l.printed_name.trim() : null},
             ${item.embroidery && l.embroidery}, ${item.embroidery && l.embroidery ? l.embroidery_text.trim() || null : null}, 'family')`;
       }

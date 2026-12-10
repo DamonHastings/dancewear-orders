@@ -206,7 +206,7 @@ export function FormImportReview({
                             {l.warnings.map((w) => <div key={w} className="text-xs font-medium text-warn">{w}</div>)}
                           </td>
                           <td>
-                            <select className={cx(cell, "max-w-48")} disabled={off} value={l.item_id} onChange={(e) => setLine(fi, li, { item_id: e.target.value, size_id: "", color: "" })} aria-label="Item">
+                            <select className={cx(cell, "max-w-48")} disabled={off} value={l.item_id} onChange={(e) => setLine(fi, li, { item_id: e.target.value, size_id: "", color: items.find((i) => i.id === e.target.value)?.colors[0] ?? "" })} aria-label="Item">
                               <option value="">Item…</option>
                               {items.map((i) => <option key={i.id} value={i.id}>{i.name}</option>)}
                             </select>

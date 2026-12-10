@@ -187,10 +187,11 @@ describe("family order flow", () => {
     expect((await getOrder(order.id))!.approver_name).toBe("Maria Rodriguez");
   });
 
-  it("can't submit without sizes and colors, or add another family's dancer", async () => {
+  it("can't submit without sizes or add another family's dancer; a missing color is the item's first", async () => {
     const order = await getOrCreateOrder(windowId, familyId);
-    await saveFamilyLines(order.id, familyId, [line({ dancer_id: maya, item_id: acro.id, size_id: size(acro, "youth", "SC") })]);
-    await expect(submitOrder(order.id, familyId)).rejects.toThrow(/color/);
+    await saveFamilyLines(order.id, familyId, [line({ dancer_id: maya, item_id: acro.id })]);
+    expect((await getLines(order.id))[0].color).toBe("Black");
+    await expect(submitOrder(order.id, familyId)).rejects.toThrow(/size/);
     await expect(saveFamilyLines(order.id, familyId, [line({ dancer_id: ava, item_id: tee.id })])).rejects.toThrow(/isn't in this family/);
     await expect(saveFamilyLines(order.id, familyId, [line({ dancer_id: maya, item_id: tee.id, size_id: size(acro, "adult", "SA") })])).rejects.toThrow(/size/);
     await expect(saveFamilyLines(order.id, otherFamilyId, [])).rejects.toThrow(/not found/);
@@ -274,10 +275,10 @@ describe("summaries and supplier submissions", () => {
     const order = await getOrCreateOrder(windowId, familyId);
     await saveFamilyLines(order.id, familyId, [
       line({ dancer_id: maya, item_id: tee.id, size_id: size(tee, "youth", "M") }),
-      line({ dancer_id: sofia, item_id: acro.id, size_id: size(acro, "youth", "SC") }), // no color yet
+      line({ dancer_id: sofia, item_id: acro.id }), // no size yet
     ]);
     let [row] = await listOrders(windowId, "all");
-    expect(listRowProblem(row)).toBe("1 item without a color");
+    expect(listRowProblem(row)).toBe("1 item without a size");
     await setOnHold(order.id, true);
     await setOnHold(order.id, true); // no second event
     expect((await getOrder(order.id))!.on_hold).toBe(true);
