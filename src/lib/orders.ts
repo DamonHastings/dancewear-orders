@@ -1,7 +1,8 @@
 import "server-only";
 import { type Tx } from "./catalog";
+import { config } from "./config";
 import { db } from "./db";
-import { canTransition, familyCanEdit, randomOrderCode, type OrderStatus, type SummaryLine } from "./pricing";
+import { canTransition, familyCanEdit, randomOrderCode, salesTax, type OrderStatus, type SummaryLine } from "./pricing";
 
 export class OrderError extends Error {}
 
@@ -11,7 +12,11 @@ export type Order = {
   family_id: string;
   code: string;
   status: OrderStatus;
+  /** Includes tax_cents. */
   total_cents: number;
+  tax_cents: number;
+  /** Left out of "Send all for approval". */
+  on_hold: boolean;
   admin_note: string | null;
   family_note: string | null;
   submitted_at: Date | null;
@@ -332,22 +337,23 @@ export async function assignItem(input: {
   })) as { added: number; skipped: number };
 }
 
-/** Price every unpriced line from the catalog, total it, and mark the order quoted. */
-export async function quoteOrder(orderId: string, familyNote: string | null): Promise<Order> {
+/** Price every unpriced line from the catalog, add sales tax, total it, and mark the order quoted. */
+export async function quoteOrder(orderId: string, familyNote: string | null, taxPercent = config.salesTaxPercent): Promise<Order> {
   const problems = await orderProblems(orderId);
   if (problems.length) throw new OrderError(problems[0]);
   return (await db().begin(async (sql) => {
     const order = await lockOrder(sql, orderId);
     if (!canTransition("quote", order.status)) throw new OrderError("This order can't be sent for approval now.");
     const lines = await sql<OrderLine[]>`${LINE_SELECT(sql)} where l.order_id = ${orderId}`;
-    let total = 0;
+    let subtotal = 0;
     for (const l of lines) {
       const unit = l.unit_price_cents ?? l.catalog_unit_cents;
       if (l.unit_price_cents == null) await sql`update order_lines set unit_price_cents = ${unit} where id = ${l.id}`;
-      total += unit * l.qty;
+      subtotal += unit * l.qty;
     }
+    const tax = salesTax(subtotal, taxPercent);
     const [o] = await sql<Order[]>`
-      update orders set status = 'quoted', quoted_at = now(), total_cents = ${total}, family_note = ${familyNote?.trim() || null},
+      update orders set status = 'quoted', quoted_at = now(), total_cents = ${subtotal + tax}, tax_cents = ${tax}, family_note = ${familyNote?.trim() || null},
         approved_at = null, approver_name = null
       where id = ${orderId} returning *`;
     await addEvent(sql, orderId, "quoted", "admin", familyNote?.trim() || null);
@@ -405,15 +411,39 @@ export async function reopenOrder(orderId: string) {
   });
 }
 
+/** Hold an order back from "Send all for approval", or release it. */
+export async function setOnHold(orderId: string, hold: boolean) {
+  await db().begin(async (sql) => {
+    const [o] = await sql<{ on_hold: boolean }[]>`select on_hold from orders where id = ${orderId} for update`;
+    if (!o) throw new OrderError("Order not found.");
+    if (o.on_hold === hold) return;
+    await sql`update orders set on_hold = ${hold} where id = ${orderId}`;
+    await addEvent(sql, orderId, hold ? "held" : "released", "admin");
+  });
+}
+
+/** Statuses "Send all for approval" picks up: waiting on the studio, and (if asked) change requests. */
+export function bulkApprovalStatuses(includeChanges: boolean): OrderStatus[] {
+  return includeChanges ? ["submitted", "changes_requested"] : ["submitted"];
+}
+
+/** Why an order in a list can't be sent for approval yet (the same checks as orderProblems), or null. */
+export function listRowProblem(o: Pick<OrderListRow, "line_count" | "unsized" | "uncolored">): string | null {
+  if (o.line_count === 0) return "No items";
+  if (o.unsized) return `${o.unsized} item${o.unsized === 1 ? "" : "s"} without a size`;
+  if (o.uncolored) return `${o.uncolored} item${o.uncolored === 1 ? "" : "s"} without a color`;
+  return null;
+}
+
 export async function setAdminNote(orderId: string, note: string | null) {
   await db()`update orders set admin_note = ${note?.trim() || null} where id = ${orderId}`;
 }
 
 // --- admin lists & summaries -------------------------------------------------------
 
-export type OrderListRow = Order & { family_name: string | null; dancer_names: string[]; emails: string[]; line_count: number; unsized: number };
+export type OrderListRow = Order & { family_name: string | null; dancer_names: string[]; emails: string[]; line_count: number; unsized: number; uncolored: number };
 
-export async function listOrders(windowId: string, status?: OrderStatus | "all" | "open"): Promise<OrderListRow[]> {
+export async function listOrders(windowId: string, status?: OrderStatus | OrderStatus[] | "all" | "open" | "held"): Promise<OrderListRow[]> {
   const sql = db();
   return sql<OrderListRow[]>`
     select o.*, f.name as family_name,
@@ -421,16 +451,22 @@ export async function listOrders(windowId: string, status?: OrderStatus | "all" 
         from dancers d where d.family_id = o.family_id), '{}') as dancer_names,
       coalesce((select array_agg(c.email order by c.email) from family_contacts c where c.family_id = o.family_id), '{}') as emails,
       (select count(*)::int from order_lines l where l.order_id = o.id) as line_count,
-      (select count(*)::int from order_lines l where l.order_id = o.id and l.size_id is null) as unsized
+      (select count(*)::int from order_lines l where l.order_id = o.id and l.size_id is null) as unsized,
+      (select count(*)::int from order_lines l join items i on i.id = l.item_id
+        where l.order_id = o.id and cardinality(i.colors) > 0 and l.color is null) as uncolored
     from orders o join families f on f.id = o.family_id
     where o.window_id = ${windowId}
-      ${status && status !== "all" ? (status === "open" ? sql`and o.status not in ('cancelled', 'ordered')` : sql`and o.status = ${status}`) : sql``}
+      ${Array.isArray(status) ? sql`and o.status = any(${status}::text[])`
+        : status === "held" ? sql`and o.on_hold`
+        : status && status !== "all" ? (status === "open" ? sql`and o.status not in ('cancelled', 'ordered')` : sql`and o.status = ${status}`) : sql``}
     order by o.submitted_at desc nulls last, o.created_at desc`;
 }
 
 export async function countByStatus(windowId: string): Promise<Record<string, number>> {
   const rows = await db()<{ status: string; n: number }[]>`
-    select status, count(*)::int as n from orders where window_id = ${windowId} group by status`;
+    select status, count(*)::int as n from orders where window_id = ${windowId} group by status
+    union all
+    select 'held', count(*)::int from orders where window_id = ${windowId} and on_hold`;
   return Object.fromEntries(rows.map((r) => [r.status, r.n]));
 }
 

@@ -3,7 +3,7 @@ import { formatUsd } from "@/lib/pricing";
 import { Badge, Card } from "./ui";
 
 /** Read-only per-dancer list of order lines, with prices when known. */
-export function OrderLines({ lines, withPrices, total }: { lines: (DisplayLine & { id: string; required?: boolean; source?: string })[]; withPrices: boolean; total?: number }) {
+export function OrderLines({ lines, withPrices, total, tax = 0 }: { lines: (DisplayLine & { id: string; required?: boolean; source?: string })[]; withPrices: boolean; total?: number; tax?: number }) {
   if (lines.length === 0) return <p className="text-muted">No items yet.</p>;
   return (
     <div className="space-y-4">
@@ -30,6 +30,12 @@ export function OrderLines({ lines, withPrices, total }: { lines: (DisplayLine &
           </ul>
         </Card>
       ))}
+      {withPrices && total != null && tax > 0 && (
+        <div className="space-y-1 px-1 text-sm text-muted">
+          <div className="flex justify-between"><span>Subtotal</span><span className="tabular-nums">{formatUsd(total - tax)}</span></div>
+          <div className="flex justify-between"><span>Sales tax</span><span className="tabular-nums">{formatUsd(tax)}</span></div>
+        </div>
+      )}
       {withPrices && total != null && (
         <div className="flex items-baseline justify-between px-1 text-lg">
           <span className="font-medium">Total</span>

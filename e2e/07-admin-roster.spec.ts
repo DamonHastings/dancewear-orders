@@ -146,7 +146,7 @@ test.describe.serial("Roster", () => {
 
     await page.getByRole("button", { name: "Email for approval" }).click();
     await expectFlash(page, "Marked ready for approval");
-    await expect(page.getByText("$22").first()).toBeVisible();
+    await expect(page.getByText("$24.04").first()).toBeVisible(); // $22 + 9.25% tax
   });
 
   test("admin cancels and reopens the order", async ({ page }) => {

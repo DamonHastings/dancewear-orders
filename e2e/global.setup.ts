@@ -24,7 +24,8 @@ setup("reset the e2e database", async () => {
   const prices: [string, number, number?][] = [
     ["Studio T-shirt", 2000, 500],
     ["Pullover hoodie", 3500],
-    ["Thin zip-up hoodie", 3000],
+    ["Zip-up hoodie (thin)", 3000],
+    ["Zip-up hoodie (thick)", 4000],
     ["Varsity jacket", 6000],
     ["Leggings", 2500],
   ];

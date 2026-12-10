@@ -4,7 +4,7 @@ import { formatUsd } from "./pricing";
 
 export type Email = { subject: string; text: string; html: string };
 export type Ctx = { orgName: string; siteUrl: string; venmoHandle: string };
-export type MsgOrder = { id: string; code: string; total_cents: number; family_note: string | null; window_title: string; family_label: string };
+export type MsgOrder = { id: string; code: string; total_cents: number; tax_cents: number; family_note: string | null; window_title: string; family_label: string };
 
 const BRAND = "#12807a";
 const INK = "#1b1b22";
@@ -51,7 +51,15 @@ function linesText(lines: DisplayLine[], withPrices: boolean): string {
 }
 
 function totalRow(o: MsgOrder) {
-  return `<p style="margin:16px 0;font-size:18px;"><strong>Total: ${escapeHtml(formatUsd(o.total_cents))}</strong></p>`;
+  const tax = o.tax_cents
+    ? `<p style="margin:16px 0 0;color:${MUTED};">Subtotal: ${escapeHtml(formatUsd(o.total_cents - o.tax_cents))}<br>Sales tax: ${escapeHtml(formatUsd(o.tax_cents))}</p>`
+    : "";
+  return `${tax}<p style="margin:${o.tax_cents ? 4 : 16}px 0 16px;font-size:18px;"><strong>Total: ${escapeHtml(formatUsd(o.total_cents))}</strong></p>`;
+}
+
+function totalText(o: MsgOrder) {
+  const tax = o.tax_cents ? `Subtotal: ${formatUsd(o.total_cents - o.tax_cents)}\nSales tax: ${formatUsd(o.tax_cents)}\n` : "";
+  return `${tax}Total: ${formatUsd(o.total_cents)}`;
 }
 
 function note(o: MsgOrder) {
@@ -86,7 +94,7 @@ export function quoteEmail(o: MsgOrder, lines: DisplayLine[], ctx: Ctx): Email {
   const url = `${ctx.siteUrl}/order/review`;
   return {
     subject: `Please approve your dancewear order: ${formatUsd(o.total_cents)} (#${o.code})`,
-    text: `Your ${o.window_title} order is priced and ready for your approval.\n\n${linesText(lines, true)}\n\nTotal: ${formatUsd(o.total_cents)}\n${o.family_note ? `\nNote from the studio: ${o.family_note}\n` : ""}\nAny changes? Approve or request changes here:\n${url}\n\nWe'll send a bill once it's approved.`,
+    text: `Your ${o.window_title} order is priced and ready for your approval.\n\n${linesText(lines, true)}\n\n${totalText(o)}\n${o.family_note ? `\nNote from the studio: ${o.family_note}\n` : ""}\nAny changes? Approve or request changes here:\n${url}\n\nWe'll send a bill once it's approved.`,
     html: layout(ctx, `${heading("Your order is ready to approve")}
 <p style="margin:0 0 8px;">Here's your ${escapeHtml(o.window_title)} order with prices. Any changes? Let us know. We'll place the order and send a bill once you approve.</p>
 ${note(o)}${linesHtml(lines, true)}${totalRow(o)}
@@ -100,7 +108,7 @@ export function billEmail(o: MsgOrder, lines: DisplayLine[], ctx: Ctx): Email {
   const venmo = ctx.venmoHandle ? `Venmo ${formatUsd(o.total_cents)} to @${ctx.venmoHandle} with the note "Dancewear order #${o.code}", or pay by PayPal or card.` : "Pay by PayPal or card.";
   return {
     subject: `Dancewear bill: ${formatUsd(o.total_cents)} due (#${o.code})`,
-    text: `Thanks for approving your ${o.window_title} order. Your total is ${formatUsd(o.total_cents)}.\n\n${venmo}\n\nPay here: ${url}\n\n${linesText(lines, true)}`,
+    text: `Thanks for approving your ${o.window_title} order. Your total is ${formatUsd(o.total_cents)}.\n\n${venmo}\n\nPay here: ${url}\n\n${linesText(lines, true)}\n\n${totalText(o)}`,
     html: layout(ctx, `${heading(`Your bill: ${formatUsd(o.total_cents)}`)}
 <p style="margin:0 0 16px;">Thanks for approving your ${escapeHtml(o.window_title)} order. ${escapeHtml(venmo)}</p>
 ${note(o)}<p>${button(url, "Pay now")}</p>

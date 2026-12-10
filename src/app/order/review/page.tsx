@@ -51,7 +51,7 @@ export default async function ReviewPage(props: PageProps<"/order/review">) {
         )}
       </div>
 
-      <OrderLines lines={lines} withPrices={priced} total={priced ? order.total_cents : undefined} />
+      <OrderLines lines={lines} withPrices={priced} total={priced ? order.total_cents : undefined} tax={order.tax_cents} />
 
       {familyCanEdit(order.status) && (
         <ButtonLink href="/order" variant="secondary" className="mt-5 w-full">Edit your order</ButtonLink>

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Notice, StatusPill, cx } from "@/components/ui";
+import { Badge, Notice, StatusPill, cx } from "@/components/ui";
 import type { OrderWindow } from "@/lib/catalog";
 import type { OrderStatus } from "@/lib/pricing";
 
@@ -67,4 +67,9 @@ export function rowFamilyLabel(o: { family_name: string | null; dancer_names: st
   if (o.family_name) return o.family_name;
   const last = o.dancer_names.map((n) => n.split(" ").slice(1).join(" ")).find(Boolean);
   return last ? `${last} family` : o.emails[0] ?? "Family";
+}
+
+/** Shown next to the status of an order left out of "Send all for approval". */
+export function HoldBadge() {
+  return <Badge tone="warn">On hold</Badge>;
 }

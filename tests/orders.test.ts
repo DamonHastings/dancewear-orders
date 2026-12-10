@@ -5,11 +5,11 @@ import { createItem, createWindow, listItems, type Item } from "@/lib/catalog";
 import { db } from "@/lib/db";
 import {
   adminSaveLines, approveOrder, assignItem, billOrder, getLines, getOrCreateOrder, getOrder, markOrderPaid,
-  pendingSupplierLines, quoteOrder, recordSubmission, requestChanges, saveFamilyLines, submitOrder, summaryLines,
+  listOrders, listRowProblem, pendingSupplierLines, quoteOrder, recordSubmission, requestChanges, saveFamilyLines, setOnHold, submitOrder, summaryLines,
   type LineInput,
 } from "@/lib/orders";
-import { catalogUnitPrice, summarizeBySize } from "@/lib/pricing";
-import { getFamily, importRoster, parseRosterCsv } from "@/lib/roster";
+import { catalogUnitPrice, salesTax, summarizeBySize } from "@/lib/pricing";
+import { createFamily, getFamily, importRoster, parseRosterCsv } from "@/lib/roster";
 
 const sql = db();
 let windowId: string;
@@ -161,7 +161,9 @@ describe("family order flow", () => {
 
     const quoted = await quoteOrder(order.id, "Pickup at the studio.");
     // 23 + 5 (XXL, printed) + 2×20 (youth M) + 30 (acro) + 60 + 12 (jacket, embroidered)
-    expect(quoted.total_cents).toBe(2800 + 4000 + 3000 + 7200);
+    // plus 9.25% sales tax: $170.00 → $15.73
+    expect(quoted.tax_cents).toBe(1573);
+    expect(quoted.total_cents).toBe(2800 + 4000 + 3000 + 7200 + 1573);
     expect(quoted.status).toBe("quoted");
 
     await requestChanges(order.id, familyId, "Make Maya's youth tees qty 1 please");
@@ -176,7 +178,7 @@ describe("family order flow", () => {
     expect(after.find((l) => l.size_label === "XXL")!.unit_price_cents).toBe(2800); // untouched keeps its price
 
     await submitOrder(order.id, familyId);
-    expect((await quoteOrder(order.id, null)).total_cents).toBe(2800 + 2000 + 3000 + 7200);
+    expect((await quoteOrder(order.id, null)).total_cents).toBe(15000 + salesTax(15000, 9.25));
     await expect(billOrder(order.id)).rejects.toThrow(/approved/);
     await approveOrder(order.id, familyId, "Maria Rodriguez");
     expect((await billOrder(order.id)).status).toBe("billed");
@@ -266,5 +268,37 @@ describe("summaries and supplier submissions", () => {
     // Order A still has its acro top to order (no supplier yet), so it stays "paid"; Ava's is fully ordered.
     expect((await getOrder(a))!.status).toBe("paid");
     expect((await getOrder(b))!.status).toBe("ordered");
+  });
+
+  it("holds an order back from the send-all list, and lists what's missing", async () => {
+    const order = await getOrCreateOrder(windowId, familyId);
+    await saveFamilyLines(order.id, familyId, [
+      line({ dancer_id: maya, item_id: tee.id, size_id: size(tee, "youth", "M") }),
+      line({ dancer_id: sofia, item_id: acro.id, size_id: size(acro, "youth", "SC") }), // no color yet
+    ]);
+    let [row] = await listOrders(windowId, "all");
+    expect(listRowProblem(row)).toBe("1 item without a color");
+    await setOnHold(order.id, true);
+    await setOnHold(order.id, true); // no second event
+    expect((await getOrder(order.id))!.on_hold).toBe(true);
+    expect((await listOrders(windowId, "held")).map((o) => o.id)).toEqual([order.id]);
+    await setOnHold(order.id, false);
+    [row] = await listOrders(windowId, ["draft", "submitted"]);
+    expect(row.on_hold).toBe(false);
+    const kinds = (await sql<{ kind: string }[]>`select kind from order_events where order_id = ${order.id} order by created_at`).map((e) => e.kind);
+    expect(kinds).toEqual(["held", "released"]);
+  });
+
+  it("adds a family by hand with its dancers and emails", async () => {
+    const id = await createFamily({
+      name: null, emails: ["Kim@Example.com"],
+      dancers: [{ first_name: "Lena", last_name: "Kim", nickname: "Lee", team: "Mini" }, { first_name: " ", last_name: "" }],
+    });
+    const f = (await getFamily(id))!;
+    expect(f.contacts.map((c) => c.email)).toEqual(["kim@example.com"]);
+    expect(f.dancers).toMatchObject([{ first_name: "Lena", nickname: "Lee", team: "Mini", added_by: "admin" }]);
+    await expect(createFamily({ name: "X", emails: [], dancers: [] })).rejects.toThrow(/dancer/);
+    await expect(createFamily({ name: "Y", emails: ["maria@example.com"], dancers: [{ first_name: "Z", last_name: "" }] })).rejects.toThrow(/another family/);
+    expect(await sql`select 1 from families where name = 'Y'`).toHaveLength(0); // rolled back
   });
 });

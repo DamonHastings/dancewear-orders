@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { connection } from "next/server";
-import { Search, Upload } from "lucide-react";
+import { Plus, Search, Upload } from "lucide-react";
+import { AddFamilyForm } from "@/components/AddFamilyForm";
 import { Avatar, Badge, buttonClass, Card, inputClass, PageHeader } from "@/components/ui";
 import { getOpenWindow } from "@/lib/catalog";
 import { listOrders } from "@/lib/orders";
@@ -41,7 +42,12 @@ export default async function RosterPage(props: PageProps<"/admin/roster">) {
             )}
           </>
         }
-        actions={<a href="#import" className={buttonClass({ variant: "secondary" })}><Upload aria-hidden />Import families</a>}
+        actions={
+          <>
+            <a href="#import" className={buttonClass({ variant: "secondary" })}><Upload aria-hidden />Import families</a>
+            <a href="#add-family" className={buttonClass()}><Plus aria-hidden />Add family</a>
+          </>
+        }
       />
 
       <section>
@@ -89,6 +95,12 @@ export default async function RosterPage(props: PageProps<"/admin/roster">) {
           </table>
         </Card>
       </section>
+
+      <Card className="p-5">
+        <h2 id="add-family" className="scroll-mt-20 text-base font-semibold">Add a family</h2>
+        <p className="mt-1 mb-3 text-sm text-muted">For a family that isn&apos;t in a CSV or on a paper form.</p>
+        <AddFamilyForm back="/admin/roster" windowId={win?.id} />
+      </Card>
 
       <Card className="scroll-mt-20 p-5">
         <h2 id="import" className="scroll-mt-20 text-base font-semibold">Import families from CSV</h2>

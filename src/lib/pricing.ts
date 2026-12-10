@@ -21,6 +21,11 @@ export function catalogUnitPrice(item: PriceableItem, size: PriceableSize, line:
   return base + printed + embroidered;
 }
 
+/** Sales tax on a subtotal, to the nearest cent. */
+export function salesTax(subtotalCents: number, percent: number): number {
+  return Math.round((subtotalCents * percent) / 100);
+}
+
 export function formatUsd(cents: number): string {
   return (cents / 100).toLocaleString("en-US", { style: "currency", currency: "USD", minimumFractionDigits: cents % 100 ? 2 : 0 });
 }

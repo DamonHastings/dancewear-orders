@@ -28,6 +28,7 @@ Without Resend configured, emails (including sign-in links) are printed to the s
 | `VENMO_HANDLE`, `PAYPAL_EMAIL` | Payment options; `PAYMENT_METHODS=venmo_manual,paypal_link` sets order (first = preferred) |
 | `RESEND_API_KEY`, `EMAIL_FROM`, `EMAIL_REPLY_TO` | Email (required for sign-in in production) |
 | `STUDIO_NOTIFY_EMAIL` | Comma list of studio addresses for new-order / change / payment alerts |
+| `SALES_TAX_PERCENT` | Sales tax added when an order is sent for approval. Defaults to 9.25 |
 | `ANTHROPIC_API_KEY` | Claude API key for **Import paper forms** (admin). Without it the upload button is off |
 
 ## Admin
@@ -54,11 +55,18 @@ Each upload is one Claude API call, billed to the Anthropic account. A rough gui
 input tokens plus a few thousand output tokens.
 
 - **Orders**: per-status lists; each order is a "build cart" (edit lines, sizes, prices), send for approval, send bill, mark paid, timeline.
+  **New order** starts one for a family on the roster, or adds a new family and starts theirs.
+- **Send all for approval** (Orders): prices and emails every order in Needs review at once (optionally also Changes requested),
+  after a preview of what goes, what can't yet (missing sizes or colors) and what's held. **Hold** an order (on the order or
+  the preview) to leave it out; held orders show "On hold" and have their own tab. Emails go out one at a time after the page returns.
+- **Sales tax**: sending for approval adds 9.25% (`SALES_TAX_PERCENT`) on the subtotal. `total_cents` includes it, so bills,
+  Venmo and PayPal amounts do too; `tax_cents` is shown as a separate line to families and in emails. Orders priced before
+  tax was added have none until they're sent for approval again.
 - **Assign**: add an item to many dancers (required or recommended), optionally with a size.
 - **Summary**: item → size → qty totals, CSV exports (size totals, every line).
 - **Suppliers**: paid items not yet ordered, per supplier; email the order (HTML table + CSV) or mark ordered; printable sheet.
 - **Catalog**: order windows (seasons), items, size runs, per-size price overrides, name/embroidery fees.
-- **Roster**: CSV import (`first, last, parent email(s), team, parent name`), families, dancers.
+- **Roster**: **Add family** by hand (name, parent emails, up to four dancers), CSV import (`first, last, parent email(s), team, parent name`), families, dancers.
 
 PayPal confirms automatically through IPN at `/api/webhooks/paypal-ipn`.
 
@@ -87,6 +95,8 @@ First time only: `npx playwright install chromium`.
 | `06-admin-catalog` | Window note, add/edit/hide items, size prices, new season window |
 | `07-admin-roster` | CSV import (text and file), search, edit family, studio-started order, note, cancel/reopen |
 | `08-admin-suppliers` | Supplier email, new supplier, assigning items to it |
+| `09-admin-paper-forms` | Reviewing and importing paper forms (Claude's reading is inserted, not called) |
+| `10-admin-add-and-send-all` | Thick/thin zip-ups and both sweatpants, add family, New order, hold, Send all for approval |
 
 Not covered: real emails, InkMonkey email sending (needs Resend), and PayPal's IPN callback (needs PayPal to verify it; `tests/paypal-link.test.ts` covers the logic).
 

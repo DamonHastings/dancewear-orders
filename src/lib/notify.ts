@@ -19,6 +19,7 @@ async function load(orderId: string) {
     id: o.id,
     code: o.code,
     total_cents: o.total_cents,
+    tax_cents: o.tax_cents,
     family_note: o.family_note,
     window_title: win?.title ?? "dancewear",
     family_label: familyLabel(family),

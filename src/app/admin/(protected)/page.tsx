@@ -1,13 +1,13 @@
-import { Download, FileUp } from "lucide-react";
+import { Download, FileUp, Plus, Send } from "lucide-react";
 import Link from "next/link";
 import { connection } from "next/server";
 import { Avatar, buttonClass, ButtonLink, Card, PageHeader, TabLink, Tabs } from "@/components/ui";
 import { listWindows, resolveWindow } from "@/lib/catalog";
-import { countByStatus, listOrders } from "@/lib/orders";
+import { countByStatus, listRowProblem, listOrders } from "@/lib/orders";
 import { formatUsd, type OrderStatus } from "@/lib/pricing";
-import { ADMIN_STATUS, Flash, NoWindow, rowFamilyLabel, StatusBadge, tableClass, WindowSwitcher } from "../shared";
+import { ADMIN_STATUS, Flash, HoldBadge, NoWindow, rowFamilyLabel, StatusBadge, tableClass, WindowSwitcher } from "../shared";
 
-const TABS: (OrderStatus | "open" | "all")[] = ["open", "submitted", "changes_requested", "quoted", "approved", "billed", "paid", "ordered", "draft", "cancelled", "all"];
+const TABS: (OrderStatus | "open" | "all" | "held")[] = ["open", "submitted", "changes_requested", "quoted", "approved", "billed", "paid", "ordered", "draft", "cancelled", "held", "all"];
 
 export default async function AdminOrders(props: PageProps<"/admin">) {
   await connection();
@@ -16,10 +16,11 @@ export default async function AdminOrders(props: PageProps<"/admin">) {
   if (!win) return <NoWindow />;
   const tab = (TABS as string[]).includes(String(sp.s)) ? (sp.s as (typeof TABS)[number]) : "open";
   const [orders, counts] = await Promise.all([listOrders(win.id, tab), countByStatus(win.id)]);
-  const total = Object.values(counts).reduce((a, b) => a + b, 0);
-  const label = (t: (typeof TABS)[number]) => (t === "open" ? "Active" : t === "all" ? "All" : ADMIN_STATUS[t].label);
+  const total = Object.values(counts).reduce((a, b) => a + b, 0); // includes the "held" count; taken off below
+  const label = (t: (typeof TABS)[number]) => (t === "open" ? "Active" : t === "all" ? "All" : t === "held" ? "On hold" : ADMIN_STATUS[t].label);
+  const ready = (await listOrders(win.id, "submitted")).filter((o) => !o.on_hold && !listRowProblem(o)).length;
   const count = (t: (typeof TABS)[number]) =>
-    t === "all" ? total : t === "open" ? total - (counts.cancelled ?? 0) - (counts.ordered ?? 0) : counts[t] ?? 0;
+    t === "all" ? total - (counts.held ?? 0) : t === "open" ? total - (counts.held ?? 0) - (counts.cancelled ?? 0) - (counts.ordered ?? 0) : counts[t] ?? 0;
 
   return (
     <div className="space-y-6">
@@ -31,6 +32,10 @@ export default async function AdminOrders(props: PageProps<"/admin">) {
           <>
             <WindowSwitcher windows={windows} current={win} path="/admin" />
             <ButtonLink href={`/admin/import?w=${win.id}`} variant="secondary"><FileUp aria-hidden />Import paper forms</ButtonLink>
+            <ButtonLink href={`/admin/orders/new?w=${win.id}`} variant="secondary"><Plus aria-hidden />New order</ButtonLink>
+            <ButtonLink href={`/admin/orders/send?w=${win.id}`} variant={ready ? "primary" : "secondary"}>
+              <Send aria-hidden />Send all for approval{ready > 0 && ` (${ready})`}
+            </ButtonLink>
             <a href={`/admin/export/lines?w=${win.id}&f=all`} className={buttonClass({ variant: "secondary" })}>
               <Download aria-hidden />Export
             </a>
@@ -73,7 +78,7 @@ export default async function AdminOrders(props: PageProps<"/admin">) {
                     <td className="text-ink/80">{o.dancer_names.join(", ")}</td>
                     <td className="tabular-nums">{o.line_count}{o.unsized > 0 && <span className="text-xs text-warn"> ({o.unsized} unsized)</span>}</td>
                     <td className="text-right font-medium tabular-nums">{o.total_cents ? formatUsd(o.total_cents) : <span className="text-subtle">—</span>}</td>
-                    <td><StatusBadge status={o.status} /></td>
+                    <td><div className="flex flex-wrap gap-1.5"><StatusBadge status={o.status} />{o.on_hold && <HoldBadge />}</div></td>
                   </tr>
                 );
               })}
@@ -81,7 +86,7 @@ export default async function AdminOrders(props: PageProps<"/admin">) {
           </table>
         </div>
         <div className="border-t border-line px-4 py-3 text-sm text-muted">
-          {orders.length} {orders.length === 1 ? "order" : "orders"}{tab !== "all" && ` · ${total} in ${win.title}`}
+          {orders.length} {orders.length === 1 ? "order" : "orders"}{tab !== "all" && ` · ${count("all")} in ${win.title}`}
         </div>
       </Card>
     </div>

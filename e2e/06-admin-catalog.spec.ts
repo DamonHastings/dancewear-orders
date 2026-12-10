@@ -27,7 +27,7 @@ test.describe.serial("Catalog", () => {
 
   test("lists the paper form's items", async () => {
     await admin.goto("/admin/catalog");
-    await expect(admin.getByRole("heading", { name: "Items (13)" })).toBeVisible();
+    await expect(admin.getByRole("heading", { name: "Items (15)" })).toBeVisible();
     for (const item of ["Studio T-shirt", "Pullover hoodie", "Varsity jacket", "Baseball jersey", "Pajama pants"]) {
       await expect(admin.getByRole("link", { name: item, exact: true })).toBeVisible();
     }

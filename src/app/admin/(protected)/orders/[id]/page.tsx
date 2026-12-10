@@ -7,11 +7,12 @@ import { LocalTime } from "@/components/CopyText";
 import { Avatar, buttonClass, Card, Field, inputClass, Notice } from "@/components/ui";
 import { toBuilderLine } from "@/lib/builder";
 import { getWindow, listItems } from "@/lib/catalog";
+import { config } from "@/lib/config";
 import { getEvents, getLines, getOrder } from "@/lib/orders";
 import { adminCanEditLines, canTransition, formatUsd } from "@/lib/pricing";
 import { familyLabel, getFamily } from "@/lib/roster";
-import { adminNoteAction, billAction, cancelAction, markPaidAction, quoteAction, reopenAction, saveAdminLines } from "../../../actions";
-import { Flash, StatusBadge } from "../../../shared";
+import { adminNoteAction, billAction, cancelAction, holdAction, markPaidAction, quoteAction, reopenAction, saveAdminLines } from "../../../actions";
+import { Flash, HoldBadge, StatusBadge } from "../../../shared";
 
 const EVENT_LABELS: Record<string, string> = {
   submitted: "Family submitted the order",
@@ -28,6 +29,8 @@ const EVENT_LABELS: Record<string, string> = {
   cancelled: "Cancelled",
   reopened: "Reopened",
   item_assigned: "Studio item added",
+  held: "Put on hold",
+  released: "Hold released",
   paper_form_imported: "Imported from a paper form",
   email: "Email",
   paypal: "PayPal notice",
@@ -57,6 +60,7 @@ export default async function AdminOrderPage(props: PageProps<"/admin/orders/[id
             <div className="flex flex-wrap items-center gap-2">
               <h1 className="text-2xl font-semibold tracking-tight">{familyLabel(family)}</h1>
               <StatusBadge status={order.status} />
+              {order.on_hold && <HoldBadge />}
             </div>
             <p className="mt-1 text-sm text-muted">
               <span className="font-mono font-medium text-ink">#{order.code}</span> · {win.title}
@@ -68,6 +72,11 @@ export default async function AdminOrderPage(props: PageProps<"/admin/orders/[id
         <Card className="px-4 py-3 text-right">
           <div className="text-xs font-medium text-muted">Quoted total</div>
           <div className="text-2xl font-semibold tracking-tight tabular-nums">{order.total_cents ? formatUsd(order.total_cents) : "—"}</div>
+          {order.total_cents > 0 && (
+            <div className="text-xs text-muted tabular-nums">
+              {order.tax_cents ? `${formatUsd(order.total_cents - order.tax_cents)} + ${formatUsd(order.tax_cents)} tax` : "No tax (priced before tax was added)"}
+            </div>
+          )}
         </Card>
       </div>
 
@@ -101,7 +110,7 @@ export default async function AdminOrderPage(props: PageProps<"/admin/orders/[id
         {canTransition("quote", order.status) && (
           <Card className="p-5">
             <h2 className="text-base font-semibold">{order.status === "quoted" ? "Resend for approval" : "Send for approval"}</h2>
-            <p className="mt-1 mb-3 text-sm text-muted">Fills in catalog prices for any blank lines, totals the order, and emails the family to approve or request changes. Save line edits first.</p>
+            <p className="mt-1 mb-3 text-sm text-muted">Fills in catalog prices for any blank lines, adds {config.salesTaxPercent}% sales tax, totals the order, and emails the family to approve or request changes. Save line edits first.</p>
             <form action={quoteAction} className="space-y-3">
               <input type="hidden" name="id" value={order.id} />
               <Field label="Note to the family (optional)">
@@ -143,6 +152,21 @@ export default async function AdminOrderPage(props: PageProps<"/admin/orders/[id
                 </Field>
               </div>
               <ConfirmButton message={`Mark ${formatUsd(order.total_cents)} as paid?`} className={buttonClass()}>Mark paid</ConfirmButton>
+            </form>
+          </Card>
+        )}
+        {(order.on_hold || canTransition("quote", order.status)) && (
+          <Card className="p-5">
+            <h2 className="text-base font-semibold">{order.on_hold ? "On hold" : "Hold"}</h2>
+            <p className="mt-1 mb-3 text-sm text-muted">
+              {order.on_hold
+                ? "Send all for approval skips this order until you release it. You can still send it on its own above."
+                : "Leave this order out of Send all for approval, for example while you sort something out with the family."}
+            </p>
+            <form action={holdAction}>
+              <input type="hidden" name="id" value={order.id} />
+              <input type="hidden" name="hold" value={order.on_hold ? "0" : "1"} />
+              <button className={buttonClass({ variant: "secondary", size: "sm" })}>{order.on_hold ? "Release hold" : "Put on hold"}</button>
             </form>
           </Card>
         )}

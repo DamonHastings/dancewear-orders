@@ -15,6 +15,8 @@ export const config = {
   paypalEmail: process.env.PAYPAL_EMAIL || "",
   /** Comma list in display order; the first is "preferred". */
   paymentMethods: (process.env.PAYMENT_METHODS || "venmo_manual,paypal_link").split(",").map((s) => s.trim()).filter(Boolean),
+  /** Sales tax on the order subtotal, worked out when an order is sent for approval. */
+  salesTaxPercent: num("SALES_TAX_PERCENT", 9.25),
   feePercent: num("FEE_PERCENT", 1.9),
   feeFixedCents: num("FEE_FIXED_CENTS", 10),
   paypalFeePercent: num("PAYPAL_FEE_PERCENT", 3.49),

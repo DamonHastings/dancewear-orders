@@ -32,8 +32,10 @@ import {
   assignItem,
   billOrder,
   cancelOrder,
+  bulkApprovalStatuses,
   getLines,
   getOrCreateOrder,
+  getOrder,
   markOrderPaid,
   OrderError,
   pendingSupplierLines,
@@ -41,11 +43,12 @@ import {
   recordSubmission,
   reopenOrder,
   setAdminNote,
+  setOnHold,
   type AdminLineInput,
 } from "@/lib/orders";
 import { toBuilderLine, type BuilderLine } from "@/lib/builder";
 import { ipHash, rateLimit } from "@/lib/request";
-import { addDancer, importRoster, parseRosterCsv, setFamilyEmails, updateDancer, updateFamily } from "@/lib/roster";
+import { addDancer, createFamily, importRoster, parseRosterCsv, setFamilyEmails, updateDancer, updateFamily } from "@/lib/roster";
 import { isEmail } from "@/lib/text";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
@@ -184,11 +187,76 @@ export async function adminNoteAction(form: FormData) {
   back(`/admin/orders/${id}`, "Note saved.");
 }
 
+/** Only paths inside admin, for forms that say where to come back to. */
+function adminPath(v: string, fallback: string) {
+  return /^\/admin(\/|\?|$)/.test(v) && !v.includes("//") ? v : fallback;
+}
+
+export async function holdAction(form: FormData) {
+  await requireAdmin();
+  const id = str(form, "id");
+  const hold = str(form, "hold") === "1";
+  const path = adminPath(str(form, "back"), `/admin/orders/${id}`);
+  await guard(path, () => setOnHold(id, hold));
+  revalidatePath("/admin", "layout");
+  back(path, hold ? "On hold: Send all for approval will skip this order." : "Hold released.");
+}
+
+/**
+ * Send every order listed on the "Send all for approval" page, rechecking each:
+ * still in the right status, not held, and nothing missing. Emails go out
+ * after the response, one at a time, so a big batch stays under the email
+ * provider's rate limit.
+ */
+export async function sendAllForApprovalAction(form: FormData) {
+  await requireAdmin();
+  const windowId = str(form, "window_id");
+  const includeChanges = str(form, "changes") === "1";
+  const path = `/admin/orders/send?w=${windowId}${includeChanges ? "&changes=1" : ""}`;
+  const ids = [...new Set(form.getAll("order_id").map(String).filter((id) => uuid.test(id)))];
+  if (ids.length === 0) back(path, "Nothing to send.");
+  const statuses = bulkApprovalStatuses(includeChanges);
+  const sent: string[] = [];
+  const skipped: string[] = [];
+  for (const id of ids) {
+    const o = await getOrder(id);
+    if (!o || o.window_id !== windowId) continue;
+    if (o.on_hold || !statuses.includes(o.status)) {
+      skipped.push(`#${o.code} (${o.on_hold ? "on hold" : "status changed"})`);
+      continue;
+    }
+    try {
+      await quoteOrder(id, o.family_note);
+      sent.push(id);
+    } catch (e) {
+      if (!(e instanceof OrderError)) throw e;
+      skipped.push(`#${o.code} (${e.message.replace(/\.$/, "")})`);
+    }
+  }
+  const [{ no_email }] = await db()<{ no_email: number }[]>`
+    select count(*)::int as no_email from orders o
+    where o.id = any(${sent}::uuid[]) and not exists (select 1 from family_contacts c where c.family_id = o.family_id)`;
+  after(async () => {
+    for (const [i, id] of sent.entries()) {
+      if (i) await new Promise((r) => setTimeout(r, 600));
+      await notifyQuoted(id);
+    }
+  });
+  revalidatePath("/admin", "layout");
+  const n = (k: number, w: string) => `${k} ${w}${k === 1 ? "" : "s"}`;
+  back(
+    sent.length ? `/admin?w=${windowId}&s=quoted` : path,
+    (sent.length ? `Sent ${n(sent.length, "order")} for approval.` : "Nothing was sent.") +
+      (no_email ? ` ${n(no_email, "family")} with no parent email won't get the email; add one on the family page, then use Resend for approval.` : "") +
+      (skipped.length ? ` Skipped ${skipped.length}: ${skipped.slice(0, 5).join(", ")}${skipped.length > 5 ? " …" : ""}.` : ""),
+  );
+}
+
 export async function startOrderAction(form: FormData) {
   await requireAdmin();
   const windowId = str(form, "window_id");
   const familyId = str(form, "family_id");
-  if (!uuid.test(windowId) || !uuid.test(familyId)) back("/admin/roster", "Couldn't start that order.");
+  if (!uuid.test(windowId) || !uuid.test(familyId)) back(adminPath(str(form, "back"), "/admin/roster"), "Couldn't start that order: pick a family.");
   const order = await getOrCreateOrder(windowId, familyId);
   redirect(`/admin/orders/${order.id}`);
 }
@@ -352,6 +420,35 @@ export async function importRosterAction(form: FormData) {
       "." +
       (skipped.length ? ` Skipped ${skipped.length} line${skipped.length === 1 ? "" : "s"}: ${skipped.slice(0, 5).join(". ")}${skipped.length > 5 ? " …" : ""}.` : ""),
   );
+}
+
+/** Add a family by hand (not from a CSV or paper form), optionally starting its order. */
+export async function addFamilyAction(form: FormData) {
+  await requireAdmin();
+  const path = adminPath(str(form, "back"), "/admin/roster");
+  const emails = str(form, "emails").split(/[\s,;]+/).filter(Boolean).map((e) => e.toLowerCase());
+  const bad = emails.find((e) => !isEmail(e));
+  if (bad) back(path, `Couldn't add the family: "${bad}" doesn't look like an email.`);
+  const dancers = [0, 1, 2, 3].map((i) => ({
+    first_name: str(form, `first_name_${i}`),
+    last_name: str(form, `last_name_${i}`),
+    nickname: str(form, `nickname_${i}`) || null,
+    team: str(form, `team_${i}`) || null,
+  }));
+  if (!dancers.some((d) => d.first_name)) back(path, "Couldn't add the family: enter at least one dancer's first name.");
+  let familyId = "";
+  try {
+    familyId = await createFamily({ name: str(form, "name") || null, emails, dancers });
+  } catch (e) {
+    back(path, `Couldn't add the family: ${e instanceof Error ? e.message : "error"}.`);
+  }
+  revalidatePath("/admin", "layout");
+  const windowId = str(form, "window_id");
+  if (str(form, "start_order") === "1" && uuid.test(windowId)) {
+    const order = await getOrCreateOrder(windowId, familyId);
+    back(`/admin/orders/${order.id}`, "Family added. Add their items below.");
+  }
+  back(`/admin/roster/${familyId}`, "Family added.");
 }
 
 export async function saveFamilyAction(form: FormData) {

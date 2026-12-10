@@ -7,7 +7,7 @@ import { acceptDialogs, adminContext, expectFlash, FAMILIES, familyContext, item
 // bill → pay → mark paid → summary → order from supplier.
 //
 // Prices (set in global.setup): T-shirt $20 + $5 printed name, pullover $35, zip-up $30.
-// Whole-dollar amounts display without cents ("$85").
+// Whole-dollar amounts display without cents ("$85"). Totals add 9.25% sales tax: $85 → $92.86, $115 → $125.64.
 test.describe.serial("Order lifecycle", () => {
   let familyCtx: BrowserContext;
   let adminCtx: BrowserContext;
@@ -91,17 +91,20 @@ test.describe.serial("Order lifecycle", () => {
     await admin.getByLabel("Note to the family (optional)").fill("Hoodies run small, so we sized up.");
     await admin.getByRole("button", { name: "Email for approval" }).click();
     await expectFlash(admin, "Marked ready for approval, but email isn't set up");
-    await expect(admin.getByText("$85").first()).toBeVisible();
+    await expect(admin.getByText("$92.86").first()).toBeVisible();
+    await expect(admin.getByText("$85 + $7.86 tax")).toBeVisible();
     await expect(admin.getByText("Waiting on family").first()).toBeVisible();
   });
 
   test("family sees the prices and asks for a change", async () => {
     await family.goto("/");
-    await expect(family.getByText("Your order is priced at $85.")).toBeVisible();
+    await expect(family.getByText("Your order is priced at $92.86.")).toBeVisible();
     await family.getByRole("link", { name: "Review and approve" }).click();
     await expect(family.getByText("Hoodies run small, so we sized up.")).toBeVisible();
-    await expect(family.getByText("$85").last()).toBeVisible();
-    await expect(family.getByRole("button", { name: "Approve $85" })).toBeVisible();
+    await expect(family.getByText("Subtotal")).toBeVisible();
+    await expect(family.getByText("$7.86")).toBeVisible();
+    await expect(family.getByText("$92.86").last()).toBeVisible();
+    await expect(family.getByRole("button", { name: "Approve $92.86" })).toBeVisible();
 
     await family.getByLabel("What should change?").fill("Please add a thin zip-up hoodie for Sofia, youth L.");
     await family.getByRole("button", { name: "Send change request" }).click();
@@ -115,7 +118,7 @@ test.describe.serial("Order lifecycle", () => {
     await admin.getByRole("button", { name: "+ Add line" }).click();
     const row = admin.locator("tbody tr").last();
     await row.locator("select").nth(0).selectOption({ label: "Sofia" });
-    await row.locator("select").nth(1).selectOption({ label: "Thin zip-up hoodie" });
+    await row.locator("select").nth(1).selectOption({ label: "Zip-up hoodie (thin)" });
     await row.locator("select").nth(2).selectOption({ label: "Y L" });
     await expect(admin.getByText("Total (unsaved)")).toBeVisible();
     await admin.getByRole("button", { name: "Save lines" }).click();
@@ -123,15 +126,15 @@ test.describe.serial("Order lifecycle", () => {
 
     await admin.getByRole("button", { name: "Email for approval" }).click();
     await expectFlash(admin, "Marked ready for approval");
-    await expect(admin.getByText("$115").first()).toBeVisible();
+    await expect(admin.getByText("$125.64").first()).toBeVisible();
     await expect(admin.getByText("Family asked for changes")).toBeVisible();
   });
 
   test("family approves the updated order", async () => {
     await family.goto("/order/review");
-    await expect(family.getByText("Thin zip-up hoodie")).toBeVisible();
+    await expect(family.getByText("Zip-up hoodie (thin)")).toBeVisible();
     await family.getByLabel("Type your name to approve").fill("Maria Rodriguez");
-    await family.getByRole("button", { name: "Approve $115" }).click();
+    await family.getByRole("button", { name: "Approve $125.64" }).click();
     await expect(family.getByText("Approved, thank you!")).toBeVisible();
     await expect(family.getByText(/Approved by Maria Rodriguez on/)).toBeVisible();
     // Approved orders can't be edited by the family.
@@ -151,20 +154,20 @@ test.describe.serial("Order lifecycle", () => {
 
   test("family sees Venmo (preferred) and PayPal payment options", async () => {
     await family.goto("/");
-    await expect(family.getByText("Your bill is ready: $115.")).toBeVisible();
+    await expect(family.getByText("Your bill is ready: $125.64.")).toBeVisible();
     await family.getByRole("link", { name: "Pay now" }).click();
-    await expect(family.getByRole("heading", { name: "Pay $115" })).toBeVisible();
+    await expect(family.getByRole("heading", { name: "Pay $125.64" })).toBeVisible();
     await expect(family.getByText("Venmo is preferred", { exact: false })).toBeVisible();
     await expect(family.getByText(`@${VENMO_HANDLE}`)).toBeVisible();
     await expect(family.getByText(`Dancewear order #${code}`).first()).toBeVisible();
 
     const venmo = await family.getByRole("link", { name: "Open Venmo" }).getAttribute("href");
     expect(venmo).toContain(`recipients=${VENMO_HANDLE}`);
-    expect(venmo).toContain("amount=115.00");
+    expect(venmo).toContain("amount=125.64");
     const paypal = new URL((await family.getByRole("link", { name: "Pay with PayPal" }).getAttribute("href"))!);
     expect(paypal.hostname).toContain("paypal.com");
     expect(paypal.searchParams.get("business")).toBe(PAYPAL_EMAIL);
-    expect(paypal.searchParams.get("amount")).toBe("115.00");
+    expect(paypal.searchParams.get("amount")).toBe("125.64");
     await expect(family.getByRole("img", { name: `Venmo QR code for @${VENMO_HANDLE}` })).toBeVisible();
   });
 

@@ -96,6 +96,24 @@ export async function addDancer(
   return d;
 }
 
+export type NewDancer = { first_name: string; last_name: string; nickname?: string | null; team?: string | null };
+
+/** A family added by hand in admin: optional name and parent emails, and its dancers. */
+export async function createFamily(input: { name: string | null; emails: string[]; dancers: NewDancer[] }): Promise<string> {
+  const dancers = input.dancers.filter((d) => d.first_name.trim());
+  if (dancers.length === 0) throw new Error("Add at least one dancer");
+  return (await db().begin(async (sql) => {
+    const [f] = await sql<{ id: string }[]>`insert into families (name) values (${input.name?.trim() || null}) returning id`;
+    await replaceEmails(sql, f.id, input.emails);
+    for (const d of dancers) {
+      await sql`
+        insert into dancers (family_id, first_name, last_name, nickname, team, added_by)
+        values (${f.id}, ${d.first_name.trim()}, ${d.last_name.trim()}, ${d.nickname?.trim() || null}, ${d.team?.trim() || null}, 'admin')`;
+    }
+    return f.id;
+  })) as string;
+}
+
 export async function updateDancer(id: string, input: { first_name: string; last_name: string; nickname: string | null; team: string | null }) {
   await db()`
     update dancers set first_name = ${input.first_name.trim()}, last_name = ${input.last_name.trim()},
