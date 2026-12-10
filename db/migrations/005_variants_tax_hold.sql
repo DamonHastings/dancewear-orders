@@ -7,7 +7,9 @@ declare
   pair text[];
   pairs text[][] := array[
     array['Thin zip-up hoodie', 'Zip-up hoodie (thin)', 'Zip-up hoodie (thick)'],
-    array['Sweatpants', 'Sweatpants (regular)', 'Sweatpants (wide-leg)']
+    array['Sweatpants', 'Sweatpants (regular)', 'Sweatpants (wide-leg)'],
+    -- Where the studio already renamed it to the wide-leg one, it stays wide-leg and regular is the copy.
+    array['Wide Leg Sweatpants', 'Sweatpants (wide-leg)', 'Sweatpants (regular)']
   ];
   it record;
   new_id uuid;
