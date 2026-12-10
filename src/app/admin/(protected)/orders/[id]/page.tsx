@@ -11,7 +11,7 @@ import { config } from "@/lib/config";
 import { getEvents, getLines, getOrder } from "@/lib/orders";
 import { adminCanEditLines, canTransition, formatUsd } from "@/lib/pricing";
 import { familyLabel, getFamily } from "@/lib/roster";
-import { adminNoteAction, billAction, cancelAction, holdAction, markPaidAction, quoteAction, reopenAction, saveAdminLines } from "../../../actions";
+import { adminNoteAction, adminSubmitAction, billAction, cancelAction, holdAction, markPaidAction, quoteAction, reopenAction, saveAdminLines } from "../../../actions";
 import { Flash, HoldBadge, StatusBadge } from "../../../shared";
 
 const EVENT_LABELS: Record<string, string> = {
@@ -29,6 +29,7 @@ const EVENT_LABELS: Record<string, string> = {
   cancelled: "Cancelled",
   reopened: "Reopened",
   item_assigned: "Studio item added",
+  studio_submitted: "Submitted by the studio",
   held: "Put on hold",
   released: "Hold released",
   paper_form_imported: "Imported from a paper form",
@@ -107,9 +108,22 @@ export default async function AdminOrderPage(props: PageProps<"/admin/orders/[id
       </section>
 
       <div className="grid gap-4 md:grid-cols-2">
+        {order.status === "draft" && (
+          <Card className="p-5">
+            <h2 className="text-base font-semibold">Submit for review</h2>
+            <p className="mt-1 mb-3 text-sm text-muted">
+              Submit it for the family, so it waits in Needs review and goes out with Send all for approval. No email is sent. Save line
+              edits first.
+            </p>
+            <form action={adminSubmitAction}>
+              <input type="hidden" name="id" value={order.id} />
+              <button className={buttonClass({ variant: "secondary" })}>Submit for review</button>
+            </form>
+          </Card>
+        )}
         {canTransition("quote", order.status) && (
           <Card className="p-5">
-            <h2 className="text-base font-semibold">{order.status === "quoted" ? "Resend for approval" : "Send for approval"}</h2>
+            <h2 className="text-base font-semibold">{order.status === "quoted" ? "Resend for approval" : order.status === "draft" ? "Or send it for approval now" : "Send for approval"}</h2>
             <p className="mt-1 mb-3 text-sm text-muted">Fills in catalog prices for any blank lines, adds {config.salesTaxPercent}% sales tax, totals the order, and emails the family to approve or request changes. Save line edits first.</p>
             <form action={quoteAction} className="space-y-3">
               <input type="hidden" name="id" value={order.id} />

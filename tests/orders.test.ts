@@ -4,7 +4,7 @@ import { createLoginToken, redeemLoginToken } from "@/lib/auth";
 import { createItem, createWindow, listItems, type Item } from "@/lib/catalog";
 import { db } from "@/lib/db";
 import {
-  adminSaveLines, approveOrder, assignItem, billOrder, getLines, getOrCreateOrder, getOrder, markOrderPaid,
+  adminSaveLines, adminSubmitOrder, approveOrder, assignItem, billOrder, getLines, getOrCreateOrder, getOrder, markOrderPaid,
   listOrders, listRowProblem, pendingSupplierLines, quoteOrder, recordSubmission, requestChanges, saveFamilyLines, setOnHold, submitOrder, summaryLines,
   type LineInput,
 } from "@/lib/orders";
@@ -288,6 +288,18 @@ describe("summaries and supplier submissions", () => {
     expect(row.on_hold).toBe(false);
     const kinds = (await sql<{ kind: string }[]>`select kind from order_events where order_id = ${order.id} order by created_at`).map((e) => e.kind);
     expect(kinds).toEqual(["held", "released"]);
+  });
+
+  it("the studio can submit an order it started, once every line has a size", async () => {
+    const order = await getOrCreateOrder(windowId, familyId);
+    await expect(adminSubmitOrder(order.id)).rejects.toThrow(/at least one item/);
+    await adminSaveLines(order.id, [{ ...line({ dancer_id: maya, item_id: tee.id }), unit_price_cents: null, required: false }]);
+    await expect(adminSubmitOrder(order.id)).rejects.toThrow(/size/);
+    const [l] = await getLines(order.id);
+    await adminSaveLines(order.id, [{ ...line({ id: l.id, dancer_id: maya, item_id: tee.id, size_id: size(tee, "youth", "M") }), unit_price_cents: null, required: false }]);
+    await adminSubmitOrder(order.id);
+    expect((await getOrder(order.id))!.status).toBe("submitted");
+    await expect(adminSubmitOrder(order.id)).rejects.toThrow(/already submitted/);
   });
 
   it("adds a family by hand with its dancers and emails", async () => {

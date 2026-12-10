@@ -29,6 +29,7 @@ import { supplierOrderEmail } from "@/lib/messages";
 import { notifyBilled, notifyPaid, notifyQuoted } from "@/lib/notify";
 import {
   adminSaveLines,
+  adminSubmitOrder,
   assignItem,
   billOrder,
   cancelOrder,
@@ -138,6 +139,15 @@ export async function quoteAction(form: FormData) {
         ? "Marked ready for approval. There's no parent email on file, so add one on the family page, then use Resend for approval."
         : "Marked ready for approval, but email isn't set up, so let the family know.",
   );
+}
+
+export async function adminSubmitAction(form: FormData) {
+  await requireAdmin();
+  const id = str(form, "id");
+  const path = `/admin/orders/${id}`;
+  await guard(path, () => adminSubmitOrder(id));
+  revalidatePath("/admin", "layout");
+  back(path, "Submitted. It's in Needs review and will go out with Send all for approval.");
 }
 
 export async function billAction(form: FormData) {

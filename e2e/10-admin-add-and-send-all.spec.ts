@@ -49,6 +49,9 @@ test.describe.serial("Add by hand and send all for approval", () => {
     await expectFlash(page, "Family added. Add their items below.");
     await expect(page.getByRole("heading", { name: "Lopez family" })).toBeVisible();
     await expect(page.getByText("No parent email on file.")).toBeVisible();
+    // A studio-started order can be submitted for review, once it has items.
+    await page.getByRole("button", { name: "Submit for review" }).click();
+    await expectFlash(page, "Couldn't do that: Add at least one item.");
   });
 
   test("New order starts an order for a family already on the roster", async ({ page }) => {

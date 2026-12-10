@@ -272,6 +272,21 @@ export async function approveOrder(orderId: string, familyId: string, approverNa
 
 // --- admin actions ---------------------------------------------------------------
 
+/**
+ * The studio submits an order it started (or one a family never submitted), so it
+ * waits in Needs review and goes out with "Send all for approval". No email.
+ */
+export async function adminSubmitOrder(orderId: string): Promise<void> {
+  const problems = await orderProblems(orderId);
+  if (problems.length) throw new OrderError(problems[0]);
+  await db().begin(async (sql) => {
+    const order = await lockOrder(sql, orderId);
+    if (order.status !== "draft") throw new OrderError("This order was already submitted.");
+    await sql`update orders set status = 'submitted', submitted_at = now() where id = ${orderId}`;
+    await addEvent(sql, orderId, "studio_submitted", "admin");
+  });
+}
+
 /** Admin edit of every line, including price overrides and the required flag. */
 export async function adminSaveLines(orderId: string, input: AdminLineInput[]): Promise<void> {
   await db().begin(async (sql) => {
