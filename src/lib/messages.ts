@@ -94,9 +94,9 @@ export function quoteEmail(o: MsgOrder, lines: DisplayLine[], ctx: Ctx): Email {
   const url = `${ctx.siteUrl}/order/review`;
   return {
     subject: `Please approve your dancewear order: ${formatUsd(o.total_cents)} (#${o.code})`,
-    text: `Your ${o.window_title} order is priced and ready for your approval.\n\n${linesText(lines, true)}\n\n${totalText(o)}\n${o.family_note ? `\nNote from the studio: ${o.family_note}\n` : ""}\nAny changes? Approve or request changes here:\n${url}\n\nWe'll send a bill once it's approved.`,
+    text: `Your ${o.window_title} order is priced and ready for your approval.\n\n${linesText(lines, true)}\n\n${totalText(o)}\n${o.family_note ? `\nNote from the studio: ${o.family_note}\n` : ""}\nAny changes? Approve or request changes here:\n${url}\n\nWe'll email your bill as soon as you approve.`,
     html: layout(ctx, `${heading("Your order is ready to approve")}
-<p style="margin:0 0 8px;">Here's your ${escapeHtml(o.window_title)} order with prices. Any changes? Let us know. We'll place the order and send a bill once you approve.</p>
+<p style="margin:0 0 8px;">Here's your ${escapeHtml(o.window_title)} order with prices. Any changes? Let us know. We'll email your bill as soon as you approve.</p>
 ${note(o)}${linesHtml(lines, true)}${totalRow(o)}
 <p>${button(url, "Approve or request changes")}</p>
 <p style="margin:8px 0 0;color:${MUTED};font-size:13px;">Order #${escapeHtml(o.code)}</p>`),
@@ -128,12 +128,13 @@ export function receiptEmail(o: MsgOrder, ctx: Ctx): Email {
 }
 
 /** Alerts to the studio: new order, change request, approval, payment. */
-export function studioAlertEmail(kind: "submitted" | "changes_requested" | "approved" | "paid", o: MsgOrder, ctx: Ctx, message?: string | null): Email {
+export function studioAlertEmail(kind: "submitted" | "changes_requested" | "approved" | "approved_bill_not_sent" | "paid", o: MsgOrder, ctx: Ctx, message?: string | null): Email {
   const url = `${ctx.siteUrl}/admin/orders/${o.id}`;
   const what = {
     submitted: ["New order", "submitted an order. Review sizes and prices, then send it for approval."],
     changes_requested: ["Change request", "asked for changes to their order."],
-    approved: ["Order approved", "approved their order. Send the bill when you're ready."],
+    approved: ["Order approved", `approved their order. We emailed them the bill for ${formatUsd(o.total_cents)}.`],
+    approved_bill_not_sent: ["Order approved, bill not emailed", `approved their order, but the ${formatUsd(o.total_cents)} bill couldn't be emailed. Check the parent email, then use Resend bill.`],
     paid: ["Payment received", `paid ${formatUsd(o.total_cents)}.`],
   }[kind];
   return {

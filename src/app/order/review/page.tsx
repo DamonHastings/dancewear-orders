@@ -35,7 +35,7 @@ export default async function ReviewPage(props: PageProps<"/order/review">) {
 
       <div className="mb-5 space-y-3">
         {submitted && <Notice tone="ok">Thanks! Your order was sent to the studio. We&apos;ll email you the prices to approve.</Notice>}
-        {approved && <Notice tone="ok">Approved, thank you! We&apos;ll email your bill with payment instructions.</Notice>}
+        {approved && <Notice tone="ok">Approved, thank you! You can pay now, and we&apos;ll email you the bill with payment instructions.</Notice>}
         {changes && <Notice tone="ok">Your message was sent to the studio. You can also edit your order yourself and submit it again.</Notice>}
         {order.status === "billed" && (
           <Card className="flex flex-wrap items-center justify-between gap-3 p-4">
@@ -62,7 +62,7 @@ export default async function ReviewPage(props: PageProps<"/order/review">) {
           <Card className="p-5">
             <h2 className="text-base font-semibold">Approve your order</h2>
             <p className="mt-1 mb-4 text-sm text-muted">
-              Check each dancer&apos;s sizes. Approving lets the studio place the order; we&apos;ll email the bill afterwards.
+              Check each dancer&apos;s sizes. Once you approve, you can pay right away; we&apos;ll email you the bill too.
             </p>
             <StateForm action={approveMyOrder} submitLabel={`Approve ${formatUsd(order.total_cents)}`} pendingLabel="Approving…" buttonClassName="inline-flex h-11 w-full items-center justify-center rounded-md bg-brand px-4 font-medium tracking-wide text-white hover:bg-brand-strong disabled:opacity-50">
               <input type="hidden" name="order_id" value={order.id} />

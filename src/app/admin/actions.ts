@@ -23,7 +23,7 @@ import {
 } from "@/lib/catalog";
 import { config } from "@/lib/config";
 import { db } from "@/lib/db";
-import { sendEmail } from "@/lib/email";
+import { emailConfigured, sendEmail } from "@/lib/email";
 import { applyImport, discardImport, dismissForm, getImport, ImportDecision, restoreForm } from "@/lib/form-import";
 import { supplierOrderEmail } from "@/lib/messages";
 import { notifyBilled, notifyPaid, notifyQuoted } from "@/lib/notify";
@@ -31,6 +31,7 @@ import {
   adminSaveLines,
   adminSubmitOrder,
   assignItem,
+  billApprovedOrders,
   billOrder,
   cancelOrder,
   bulkApprovalStatuses,
@@ -163,6 +164,35 @@ export async function billAction(form: FormData) {
       : sent === "no_email"
         ? "Marked billed. There's no parent email on file, so add one on the family page, then use Resend bill."
         : "Marked billed, but email isn't set up, so send the family the pay link.",
+  );
+}
+
+/**
+ * Catch-up for orders approved before approval sent the bill by itself. Emails
+ * go out after the response, one at a time, like Send all for approval.
+ */
+export async function billApprovedAction(form: FormData) {
+  await requireAdmin();
+  const windowId = str(form, "window_id");
+  if (!uuid.test(windowId)) back("/admin", "Nothing to bill.");
+  const ids = await billApprovedOrders(windowId);
+  const path = `/admin?w=${windowId}&s=billed`;
+  if (ids.length === 0) back(path, "Nothing to bill: no approved orders are waiting.");
+  const [{ no_email }] = await db()<{ no_email: number }[]>`
+    select count(*)::int as no_email from orders o
+    where o.id = any(${ids}::uuid[]) and not exists (select 1 from family_contacts c where c.family_id = o.family_id)`;
+  after(async () => {
+    for (const [i, id] of ids.entries()) {
+      if (i) await new Promise((r) => setTimeout(r, 600));
+      await notifyBilled(id);
+    }
+  });
+  revalidatePath("/admin", "layout");
+  back(
+    path,
+    `Billed ${ids.length} approved order${ids.length === 1 ? "" : "s"}.` +
+      (emailConfigured() ? "" : " Email isn't set up, so send the families the pay link.") +
+      (no_email ? ` ${no_email} with no parent email won't get the email; add one on the family page, then use Resend bill.` : ""),
   );
 }
 

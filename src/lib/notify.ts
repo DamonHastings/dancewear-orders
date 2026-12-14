@@ -78,9 +78,11 @@ export async function notifyChangesRequested(orderId: string, message: string) {
   if (d) await studio(studioAlertEmail("changes_requested", d.msg, ctx(), message));
 }
 
+/** After a family approves: emails them the bill, then tells the studio, including whether the bill went out. */
 export async function notifyApproved(orderId: string) {
+  const sent = await notifyBilled(orderId);
   const d = await load(orderId);
-  if (d) await studio(studioAlertEmail("approved", d.msg, ctx()));
+  if (d) await studio(studioAlertEmail(sent === "sent" ? "approved" : "approved_bill_not_sent", d.msg, ctx()));
 }
 
 export async function notifyPaid(orderId: string) {

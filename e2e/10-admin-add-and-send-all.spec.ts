@@ -115,4 +115,20 @@ test.describe.serial("Add by hand and send all for approval", () => {
     await expectFlash(page, "Hold released.");
     await sql`update orders set on_hold = false`;
   });
+
+  test("orders approved before approval sent the bill can be billed in one go", async ({ page }) => {
+    acceptDialogs(page);
+    // The order quoted above, as if its family approved under the old flow.
+    const [o] = await sql<{ id: string }[]>`
+      update orders set status = 'approved', approved_at = now(), approver_name = 'Parent'
+      where id = (select id from orders where status = 'quoted' and total_cents = 4370 limit 1) returning id`;
+    await page.goto("/admin");
+    await page.getByRole("button", { name: "Send bills to approved (1)" }).click();
+    await expectFlash(page, "Billed 1 approved order.");
+    await expect(page.getByRole("button", { name: /Send bills to approved/ })).toHaveCount(0);
+    const [after] = await sql<{ status: string }[]>`select status from orders where id = ${o.id}`;
+    expect(after.status).toBe("billed");
+    // The bill email was attempted (email is off in e2e).
+    await expect.poll(async () => (await sql`select 1 from order_events where order_id = ${o.id} and kind = 'email' and body like 'Bill%'`).length).toBe(1);
+  });
 });

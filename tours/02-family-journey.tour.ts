@@ -72,15 +72,8 @@ test("Family: order, approve and pay", async ({ browser }) => {
   await typeInto(page, approve, "Maria Rodriguez");
   await page.getByRole("button", { name: /^Approve \$/ }).click();
   await expect(page.getByText("Approved, thank you!")).toBeVisible();
-  await caption(page, "Approved. The studio sends the bill next.", 2000);
+  await caption(page, "Approved. The bill is ready right away, and emailed too.", 2000);
 
-  // Off camera: the studio bills.
-  await studio.page.reload();
-  await studio.page.getByRole("button", { name: "Send bill" }).click();
-  await expect(studio.page.getByText("Marked billed")).toBeVisible();
-
-  await page.goto("/");
-  await caption(page, "The bill is ready", 1500);
   await page.getByRole("link", { name: "Pay now" }).click();
   await caption(page, "Pay by Venmo (preferred) or PayPal, with the order number in the note", 3000);
   await show(page.getByRole("link", { name: "Pay with PayPal" }), 2000);

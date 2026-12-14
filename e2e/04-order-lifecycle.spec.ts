@@ -137,16 +137,19 @@ test.describe.serial("Order lifecycle", () => {
     await family.getByRole("button", { name: "Approve $125.64" }).click();
     await expect(family.getByText("Approved, thank you!")).toBeVisible();
     await expect(family.getByText(/Approved by Maria Rodriguez on/)).toBeVisible();
+    await expect(family.getByRole("link", { name: "Pay now" })).toBeVisible();
     // Approved orders can't be edited by the family.
     await expect(family.getByRole("link", { name: "Edit your order" })).toHaveCount(0);
     await family.goto("/order");
     await expect(family).toHaveURL(/\/order\/review/);
   });
 
-  test("admin sends the bill", async () => {
+  test("approving billed the order without an admin step; the bill can be resent", async () => {
     await openAdminOrder();
     await expect(admin.getByText("Approved by Maria Rodriguez.")).toBeVisible();
-    await admin.getByRole("button", { name: "Send bill" }).click();
+    await expect(admin.getByText("Billed automatically on approval")).toBeVisible();
+    await expect(admin.getByRole("button", { name: "Send bill", exact: true })).toHaveCount(0);
+    await admin.getByRole("button", { name: "Resend bill" }).click();
     await expectFlash(admin, "Marked billed, but email isn't set up");
     await expect(admin.getByText("Lines are locked once an order is billed.")).toBeVisible();
     await expect(admin.getByRole("button", { name: "Resend bill" })).toBeVisible();

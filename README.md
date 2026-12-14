@@ -1,9 +1,9 @@
 # Stambusky dancewear orders
 
 Families order studio dancewear for all their dancers in one place; the studio prices it, the family
-approves, the studio bills, the family pays (Venmo or PayPal), and the studio sends supplier orders.
+approves and is billed right away, the family pays (Venmo or PayPal), and the studio sends supplier orders.
 
-**Flow:** draft → submitted → quoted ⇄ changes requested → approved → billed → paid → ordered.
+**Flow:** draft → submitted → quoted ⇄ changes requested → billed → paid → ordered.
 
 ## Local setup
 
@@ -59,6 +59,9 @@ input tokens plus a few thousand output tokens.
 - **Send all for approval** (Orders): prices and emails every order in Needs review at once (optionally also Changes requested),
   after a preview of what goes, what can't yet (missing sizes or colors) and what's held. **Hold** an order (on the order or
   the preview) to leave it out; held orders show "On hold" and have their own tab. Emails go out one at a time after the page returns.
+- **Billing**: when a family approves, the order is billed and the bill is emailed with no admin step; the studio alert says if
+  the email failed (use **Resend bill**). Billed orders' lines are locked. Orders approved before this worked that way stay "Approved: send bill";
+  **Send bills to approved** (Orders, shown only while there are any) bills and emails them all at once.
 - **Sales tax**: sending for approval adds 9.25% (`SALES_TAX_PERCENT`) on the subtotal. `total_cents` includes it, so bills,
   Venmo and PayPal amounts do too; `tax_cents` is shown as a separate line to families and in emails. Orders priced before
   tax was added have none until they're sent for approval again.
@@ -90,7 +93,7 @@ First time only: `npx playwright install chromium`.
 | `01-family-sign-in` | Magic-link sign-in, one-time and expired links, sign-out, rate limit |
 | `02-family-profile-and-builder` | New family, add dancer and parent email, drafts, two sizes, colors |
 | `03-admin-auth` | Admin login/logout, wrong password, rate limit, nav |
-| `04-order-lifecycle` | Build → submit → quote → change request → re-quote → approve → bill → pay page → mark paid → summary and CSVs → supplier ordered |
+| `04-order-lifecycle` | Build → submit → quote → change request → re-quote → approve (bills itself) → pay page → mark paid → summary and CSVs → supplier ordered |
 | `05-admin-assign` | Required and recommended studio items, team select |
 | `06-admin-catalog` | Window note, add/edit/hide items, size prices, new season window |
 | `07-admin-roster` | CSV import (text and file), search, edit family, studio-started order, note, cancel/reopen |

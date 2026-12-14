@@ -124,7 +124,7 @@ export default async function AdminOrderPage(props: PageProps<"/admin/orders/[id
         {canTransition("quote", order.status) && (
           <Card className="p-5">
             <h2 className="text-base font-semibold">{order.status === "quoted" ? "Resend for approval" : order.status === "draft" ? "Or send it for approval now" : "Send for approval"}</h2>
-            <p className="mt-1 mb-3 text-sm text-muted">Fills in catalog prices for any blank lines, adds {config.salesTaxPercent}% sales tax, totals the order, and emails the family to approve or request changes. Save line edits first.</p>
+            <p className="mt-1 mb-3 text-sm text-muted">Fills in catalog prices for any blank lines, adds {config.salesTaxPercent}% sales tax, totals the order, and emails the family to approve or request changes. Their bill goes out as soon as they approve. Save line edits first.</p>
             <form action={quoteAction} className="space-y-3">
               <input type="hidden" name="id" value={order.id} />
               <Field label="Note to the family (optional)">

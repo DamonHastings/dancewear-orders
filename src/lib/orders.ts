@@ -258,6 +258,10 @@ export async function requestChanges(orderId: string, familyId: string, message:
   });
 }
 
+/**
+ * The family approves the prices, which also bills the order: there's no studio
+ * step in between. The caller emails the bill (notifyApproved).
+ */
 export async function approveOrder(orderId: string, familyId: string, approverName: string): Promise<void> {
   const name = approverName.trim();
   if (!name) throw new OrderError("Type your name to approve.");
@@ -265,8 +269,11 @@ export async function approveOrder(orderId: string, familyId: string, approverNa
     const order = await lockOrder(sql, orderId);
     if (order.family_id !== familyId) throw new OrderError("Order not found.");
     if (!canTransition("approve", order.status)) throw new OrderError("This order isn't waiting for approval.");
-    await sql`update orders set status = 'approved', approved_at = now(), approver_name = ${name.slice(0, 100)} where id = ${orderId}`;
+    await sql`
+      update orders set status = 'billed', approved_at = now(), billed_at = now(), approver_name = ${name.slice(0, 100)}
+      where id = ${orderId}`;
     await addEvent(sql, orderId, "approved", "family", `Approved by ${name}`);
+    await addEvent(sql, orderId, "billed", "system", "Billed automatically on approval");
   });
 }
 
@@ -385,6 +392,21 @@ export async function billOrder(orderId: string): Promise<Order> {
     await addEvent(sql, orderId, order.status === "billed" ? "bill_resent" : "billed", "admin");
     return o;
   })) as Order;
+}
+
+/**
+ * Bills every order still sitting in "approved" (approved before approval billed
+ * on its own). Returns the ones billed by this call, so a repeat or a double
+ * click never bills an order twice. The caller emails the bills.
+ */
+export async function billApprovedOrders(windowId: string): Promise<string[]> {
+  return (await db().begin(async (sql) => {
+    const rows = await sql<{ id: string }[]>`
+      update orders set status = 'billed', billed_at = now()
+      where window_id = ${windowId} and status = 'approved' returning id`;
+    for (const { id } of rows) await addEvent(sql, id, "billed", "admin");
+    return rows.map((r) => r.id);
+  })) as string[];
 }
 
 export type MarkPaidResult = { ok: true } | { ok: false; reason: "not_found" | "already_paid" | "not_billed" };

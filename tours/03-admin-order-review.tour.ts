@@ -66,9 +66,7 @@ test("Admin: review, quote, bill and mark paid", async ({ browser }) => {
   await expect(fam.page.getByText("Approved, thank you!")).toBeVisible();
 
   await page.reload();
-  await caption(page, "Approved by the parent. Send the bill when you're ready to collect.", 2500);
-  await page.getByRole("button", { name: "Send bill" }).click();
-  await expect(page.getByText("Marked billed")).toBeVisible();
+  await caption(page, "Approved by the parent, and billed automatically.", 2500);
   await caption(page, "The bill email has Venmo and PayPal instructions. PayPal confirms on its own.", 2500);
 
   await caption(page, "When a Venmo payment arrives, mark it paid");

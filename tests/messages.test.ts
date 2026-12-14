@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { billEmail, quoteEmail, supplierOrderEmail, type SupplierLine } from "@/lib/messages";
+import { billEmail, quoteEmail, studioAlertEmail, supplierOrderEmail, type SupplierLine } from "@/lib/messages";
 
 const ctx = { orgName: "Stambusky Studios", siteUrl: "https://orders.example.com", venmoHandle: "Studio-Boosters" };
 const order = { id: "o1", code: "ABCDE", total_cents: 6500, tax_cents: 0, family_note: "Hoodies run small <3", window_title: "Fall 2026", family_label: "Rodriguez family" };
@@ -32,6 +32,11 @@ describe("emails", () => {
     expect(e.text).toContain("@Studio-Boosters");
     expect(e.text).toContain("Dancewear order #ABCDE");
     expect(e.html).toContain("/order/pay");
+  });
+
+  it("approval alert says whether the bill was emailed", () => {
+    expect(studioAlertEmail("approved", order, ctx).text).toContain("We emailed them the bill for $65.");
+    expect(studioAlertEmail("approved_bill_not_sent", order, ctx).text).toContain("use Resend bill");
   });
 
   it("supplier packet has a CSV row per line with printed names and is formula-safe", () => {

@@ -1,10 +1,12 @@
-import { Download, FileUp, Plus, Send } from "lucide-react";
+import { Download, FileUp, Plus, Receipt, Send } from "lucide-react";
 import Link from "next/link";
 import { connection } from "next/server";
+import { ConfirmButton } from "@/components/ConfirmButton";
 import { Avatar, buttonClass, ButtonLink, Card, PageHeader, TabLink, Tabs } from "@/components/ui";
 import { listWindows, resolveWindow } from "@/lib/catalog";
 import { countByStatus, listRowProblem, listOrders } from "@/lib/orders";
 import { formatUsd, type OrderStatus } from "@/lib/pricing";
+import { billApprovedAction } from "../actions";
 import { ADMIN_STATUS, Flash, HoldBadge, NoWindow, rowFamilyLabel, StatusBadge, tableClass, WindowSwitcher } from "../shared";
 
 const TABS: (OrderStatus | "open" | "all" | "held")[] = ["open", "submitted", "changes_requested", "quoted", "approved", "billed", "paid", "ordered", "draft", "cancelled", "held", "all"];
@@ -19,6 +21,8 @@ export default async function AdminOrders(props: PageProps<"/admin">) {
   const total = Object.values(counts).reduce((a, b) => a + b, 0); // includes the "held" count; taken off below
   const label = (t: (typeof TABS)[number]) => (t === "open" ? "Active" : t === "all" ? "All" : t === "held" ? "On hold" : ADMIN_STATUS[t].label);
   const ready = (await listOrders(win.id, "submitted")).filter((o) => !o.on_hold && !listRowProblem(o)).length;
+  // Only orders approved before approval sent the bill by itself. Families can only pay in the open window.
+  const unbilled = win.status === "open" ? counts.approved ?? 0 : 0;
   const count = (t: (typeof TABS)[number]) =>
     t === "all" ? total - (counts.held ?? 0) : t === "open" ? total - (counts.held ?? 0) - (counts.cancelled ?? 0) - (counts.ordered ?? 0) : counts[t] ?? 0;
 
@@ -36,6 +40,17 @@ export default async function AdminOrders(props: PageProps<"/admin">) {
             <ButtonLink href={`/admin/orders/send?w=${win.id}`} variant={ready ? "primary" : "secondary"}>
               <Send aria-hidden />Send all for approval{ready > 0 && ` (${ready})`}
             </ButtonLink>
+            {unbilled > 0 && (
+              <form action={billApprovedAction}>
+                <input type="hidden" name="window_id" value={win.id} />
+                <ConfirmButton
+                  message={`Email bills to ${unbilled} ${unbilled === 1 ? "family" : "families"} who already approved?`}
+                  className={buttonClass()}
+                >
+                  <Receipt aria-hidden />Send bills to approved ({unbilled})
+                </ConfirmButton>
+              </form>
+            )}
             <a href={`/admin/export/lines?w=${win.id}&f=all`} className={buttonClass({ variant: "secondary" })}>
               <Download aria-hidden />Export
             </a>

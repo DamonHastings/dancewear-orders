@@ -4,7 +4,7 @@ import { createLoginToken, redeemLoginToken } from "@/lib/auth";
 import { createItem, createWindow, listItems, type Item } from "@/lib/catalog";
 import { db } from "@/lib/db";
 import {
-  adminSaveLines, adminSubmitOrder, approveOrder, assignItem, billOrder, getLines, getOrCreateOrder, getOrder, markOrderPaid,
+  adminSaveLines, adminSubmitOrder, approveOrder, assignItem, billApprovedOrders, billOrder, getLines, getOrCreateOrder, getOrder, markOrderPaid,
   listOrders, listRowProblem, pendingSupplierLines, quoteOrder, recordSubmission, requestChanges, saveFamilyLines, setOnHold, submitOrder, summaryLines,
   type LineInput,
 } from "@/lib/orders";
@@ -181,7 +181,11 @@ describe("family order flow", () => {
     expect((await quoteOrder(order.id, null)).total_cents).toBe(15000 + salesTax(15000, 9.25));
     await expect(billOrder(order.id)).rejects.toThrow(/approved/);
     await approveOrder(order.id, familyId, "Maria Rodriguez");
-    expect((await billOrder(order.id)).status).toBe("billed");
+    const billed = (await getOrder(order.id))!;
+    expect(billed.status).toBe("billed"); // no studio step in between
+    expect(billed.billed_at).not.toBeNull();
+    const kinds = (await sql<{ kind: string }[]>`select kind from order_events where order_id = ${order.id}`).map((e) => e.kind);
+    expect(kinds.filter((k) => k === "approved" || k === "billed").sort()).toEqual(["approved", "billed"]);
     expect(await markOrderPaid(order.id, { method: "venmo_manual", ref: "v123" })).toEqual({ ok: true });
     expect(await markOrderPaid(order.id, { method: "venmo_manual" })).toEqual({ ok: false, reason: "already_paid" });
     expect((await getOrder(order.id))!.approver_name).toBe("Maria Rodriguez");
@@ -217,7 +221,6 @@ describe("studio assignments", () => {
     await adminSaveLines(avaOrder.id, avaLines.map((l) => ({ ...line({ id: l.id, dancer_id: l.dancer_id, item_id: l.item_id, size_id: size(jacket, "adult", "M") }), unit_price_cents: null, required: true })));
     await quoteOrder(avaOrder.id, null);
     await approveOrder(avaOrder.id, otherFamilyId, "Linda Chen");
-    await billOrder(avaOrder.id);
     expect(await assignItem({ windowId, itemId: tee.id, dancerIds: [ava], sizeId: null, required: false })).toEqual({ added: 0, skipped: 1 });
   });
 
@@ -227,9 +230,26 @@ describe("studio assignments", () => {
     await submitOrder(order.id, familyId);
     await quoteOrder(order.id, null);
     await approveOrder(order.id, familyId, "Maria");
+    await expect(adminSaveLines(order.id, [])).rejects.toThrow(/billed/);
+    await sql`update orders set status = 'approved', billed_at = null where id = ${order.id}`; // approved before approval billed on its own
     const [l] = await getLines(order.id);
     await adminSaveLines(order.id, [{ ...line({ id: l.id, dancer_id: maya, item_id: tee.id, size_id: l.size_id }), unit_price_cents: 1500, required: false }]);
     expect((await getOrder(order.id))!.status).toBe("quoted");
+  });
+});
+
+describe("billing orders approved earlier", () => {
+  it("bills each approved order once and leaves the rest alone", async () => {
+    const approved = await getOrCreateOrder(windowId, familyId);
+    const draft = await getOrCreateOrder(windowId, otherFamilyId);
+    await sql`update orders set status = 'approved', approved_at = now(), approver_name = 'Maria' where id = ${approved.id}`;
+
+    expect(await billApprovedOrders(windowId)).toEqual([approved.id]);
+    const o = (await getOrder(approved.id))!;
+    expect([o.status, o.approver_name]).toEqual(["billed", "Maria"]);
+    expect(o.billed_at).not.toBeNull();
+    expect((await getOrder(draft.id))!.status).toBe("draft");
+    expect(await billApprovedOrders(windowId)).toEqual([]);
   });
 });
 
@@ -240,7 +260,6 @@ describe("summaries and supplier submissions", () => {
     await submitOrder(o.id, fid);
     await quoteOrder(o.id, null);
     await approveOrder(o.id, fid, "Parent");
-    await billOrder(o.id);
     await markOrderPaid(o.id, { method: "paypal_link" });
     return o.id;
   }
