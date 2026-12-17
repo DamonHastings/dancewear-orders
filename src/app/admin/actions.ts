@@ -206,6 +206,40 @@ export async function markPaidAction(form: FormData) {
   back(`/admin/orders/${id}`, "Marked paid. Receipt sent.");
 }
 
+/** From the orders list: mark one row (the "one" button) or every ticked row paid. */
+export async function markPaidManyAction(form: FormData) {
+  await requireAdmin();
+  const path = adminPath(str(form, "back"), "/admin");
+  const one = str(form, "one");
+  const ids = [...new Set((one ? [one] : form.getAll("id").map(String)).filter((v) => uuid.test(v)))];
+  if (ids.length === 0) back(path, "Nothing changed: tick the orders to mark paid first.");
+  const m = str(form, "method");
+  const method = m === "other" ? "other" : m === "paypal_link" ? "paypal_link" : "venmo_manual";
+  const done: string[] = [];
+  let already = 0;
+  let unbilled = 0;
+  for (const id of ids) {
+    const result = await markOrderPaid(id, { method, actor: "admin" });
+    if (result.ok) done.push(id);
+    else if (result.reason === "already_paid") already++;
+    else unbilled++;
+  }
+  after(async () => {
+    for (const [i, id] of done.entries()) {
+      if (i) await new Promise((r) => setTimeout(r, 600));
+      await notifyPaid(id);
+    }
+  });
+  revalidatePath("/admin", "layout");
+  const n = done.length;
+  back(
+    path,
+    (n ? `Marked ${n} order${n === 1 ? "" : "s"} paid. ${n === 1 ? "Receipt" : "Receipts"} sent.` : "Nothing changed.") +
+      (already ? ` ${already} ${already === 1 ? "was" : "were"} already paid.` : "") +
+      (unbilled ? ` ${unbilled} couldn't be marked paid: not billed yet.` : ""),
+  );
+}
+
 export async function cancelAction(form: FormData) {
   await requireAdmin();
   const id = str(form, "id");

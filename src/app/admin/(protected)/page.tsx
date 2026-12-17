@@ -1,11 +1,12 @@
 import { Download, FileUp, Plus, Receipt, Send } from "lucide-react";
 import Link from "next/link";
 import { connection } from "next/server";
+import { BulkMarkPaidBar, MarkOnePaidButton, SelectAllPaid } from "@/components/BulkMarkPaid";
 import { ConfirmButton } from "@/components/ConfirmButton";
 import { Avatar, buttonClass, ButtonLink, Card, PageHeader, TabLink, Tabs } from "@/components/ui";
 import { listWindows, resolveWindow } from "@/lib/catalog";
 import { countByStatus, listRowProblem, listOrders } from "@/lib/orders";
-import { formatUsd, type OrderStatus } from "@/lib/pricing";
+import { canTransition, formatUsd, type OrderStatus } from "@/lib/pricing";
 import { billApprovedAction } from "../actions";
 import { ADMIN_STATUS, Flash, HoldBadge, NoWindow, rowFamilyLabel, StatusBadge, tableClass, WindowSwitcher } from "../shared";
 
@@ -25,6 +26,11 @@ export default async function AdminOrders(props: PageProps<"/admin">) {
   const unbilled = win.status === "open" ? counts.approved ?? 0 : 0;
   const count = (t: (typeof TABS)[number]) =>
     t === "all" ? total - (counts.held ?? 0) : t === "open" ? total - (counts.held ?? 0) - (counts.cancelled ?? 0) - (counts.ordered ?? 0) : counts[t] ?? 0;
+  // Billed orders can be marked paid right from the list, one at a time or ticked together.
+  const payable = (o: (typeof orders)[number]) => canTransition("markPaid", o.status) && o.total_cents > 0;
+  const canPay = orders.some(payable);
+  const payForm = "mark-paid";
+  const cols = canPay ? 7 : 6;
 
   return (
     <div className="space-y-6">
@@ -67,19 +73,27 @@ export default async function AdminOrders(props: PageProps<"/admin">) {
       </PageHeader>
 
       <Card className="overflow-hidden">
+        {canPay && <BulkMarkPaidBar formId={payForm} back={`/admin?w=${win.id}&s=${tab}`} />}
         <div className="scroll-thin overflow-x-auto">
           <table className={tableClass}>
             <thead>
-              <tr><th>Order</th><th>Family</th><th>Dancers</th><th>Items</th><th className="text-right">Total</th><th>Status</th></tr>
+              <tr>{canPay && <th className="w-0 !pr-0"><SelectAllPaid formId={payForm} /></th>}<th>Order</th><th>Family</th><th>Dancers</th><th>Items</th><th className="text-right">Total</th><th>Status</th></tr>
             </thead>
             <tbody>
               {orders.length === 0 && (
-                <tr><td colSpan={6} className="py-10 text-center text-muted">No orders here.</td></tr>
+                <tr><td colSpan={cols} className="py-10 text-center text-muted">No orders here.</td></tr>
               )}
               {orders.map((o) => {
                 const family = rowFamilyLabel(o);
                 return (
                   <tr key={o.id}>
+                    {canPay && (
+                      <td className="!pr-0">
+                        {payable(o) && (
+                          <input type="checkbox" form={payForm} name="id" value={o.id} data-cents={o.total_cents} className="size-4 accent-brand" aria-label={`Select #${o.code}`} />
+                        )}
+                      </td>
+                    )}
                     <td><Link href={`/admin/orders/${o.id}`} className="font-mono text-[13px] font-medium text-brand hover:underline">#{o.code}</Link></td>
                     <td>
                       <div className="flex items-center gap-3">
@@ -93,7 +107,12 @@ export default async function AdminOrders(props: PageProps<"/admin">) {
                     <td className="text-ink/80">{o.dancer_names.join(", ")}</td>
                     <td className="tabular-nums">{o.line_count}{o.unsized > 0 && <span className="text-xs text-warn"> ({o.unsized} unsized)</span>}</td>
                     <td className="text-right font-medium tabular-nums">{o.total_cents ? formatUsd(o.total_cents) : <span className="text-subtle">—</span>}</td>
-                    <td><div className="flex flex-wrap gap-1.5"><StatusBadge status={o.status} />{o.on_hold && <HoldBadge />}</div></td>
+                    <td>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <StatusBadge status={o.status} />{o.on_hold && <HoldBadge />}
+                        {payable(o) && <MarkOnePaidButton formId={payForm} id={o.id} code={o.code} cents={o.total_cents} />}
+                      </div>
+                    </td>
                   </tr>
                 );
               })}

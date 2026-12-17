@@ -131,4 +131,38 @@ test.describe.serial("Add by hand and send all for approval", () => {
     // The bill email was attempted (email is off in e2e).
     await expect.poll(async () => (await sql`select 1 from order_events where order_id = ${o.id} and kind = 'email' and body like 'Bill%'`).length).toBe(1);
   });
+
+  test("a billed order can be marked paid from the orders list", async ({ page }) => {
+    acceptDialogs(page);
+    const [lopez] = await sql<{ id: string }[]>`select o.id from orders o join families f on f.id = o.family_id where f.name = 'Lopez family'`;
+    await page.goto("/admin?s=billed");
+    await page.getByRole("row").filter({ hasText: "Lopez family" }).getByRole("button", { name: "Mark paid", exact: true }).click();
+    await expectFlash(page, "Marked 1 order paid. Receipt sent.");
+    const [after] = await sql<{ status: string; payment_method: string }[]>`select status, payment_method from orders where id = ${lopez.id}`;
+    expect(after).toMatchObject({ status: "paid", payment_method: "venmo_manual" });
+    await expect.poll(async () => (await sql`select 1 from order_events where order_id = ${lopez.id} and kind = 'paid'`).length).toBe(1);
+  });
+
+  test("several billed orders can be ticked and marked paid at once", async ({ page }) => {
+    acceptDialogs(page);
+    const orders = await sql<{ id: string }[]>`
+      update orders set status = 'billed', paid_at = null, payment_method = null, total_cents = 4370
+      where family_id in (select f.id from families f where f.name = 'Lopez family'
+        or exists (select 1 from family_contacts c where c.family_id = f.id and c.email = 'jo.patel@example.com'))
+      returning id`;
+    expect(orders).toHaveLength(2);
+    await page.goto("/admin?s=billed");
+    const button = page.getByRole("button", { name: "Mark selected paid" });
+    await expect(button).toBeDisabled();
+    await page.getByLabel("Select all billed orders").check();
+    await expect(page.getByText(/2 selected · \$87\.40/)).toBeVisible();
+    await page.getByLabel("Paid by").selectOption("other");
+    await button.click();
+    await expectFlash(page, "Marked 2 orders paid. Receipts sent.");
+    const after = await sql<{ status: string; payment_method: string }[]>`select status, payment_method from orders where id = any(${orders.map((o) => o.id)}::uuid[])`;
+    expect(after).toEqual([
+      { status: "paid", payment_method: "other" },
+      { status: "paid", payment_method: "other" },
+    ]);
+  });
 });
